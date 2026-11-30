@@ -4,6 +4,27 @@ Versions follow the policy in [RELEASING.ru.md](docs/maintainers/RELEASING.ru.md
 A heading describes a release candidate; publication is confirmed only by its immutable tag
 and published artifacts. Entries never imply an artifact is already on Maven Central.
 
+## [0.2.2]
+
+- Fix database/UI lock inversions during property reads, model replacement and disposal.
+- Subscription generations discard obsolete callbacks and clean up registrations that finish
+  after replacement or close; model methods and view callbacks run outside the binding monitor.
+- Serialize reentrant/concurrent view delivery and prevent a stale initial snapshot from
+  overwriting a newer model notification.
+- Allow listeners of single-threaded models to detach or rebind during notification without
+  invalidating the listener iteration.
+- Deterministic concurrency regressions reproduce the database callback cycle without Foundry19,
+  and cover registration races, cleanup, style ownership and callback failures.
+- Camera startup remains controlled by application buttons through the disabled property.
+
+### Compatibility
+
+- Public method signatures and database commit/notification ordering are unchanged.
+- Sequential binding callbacks remain synchronous. Reentrant or concurrent notifications are
+  queued while a view callback is running; already selected callbacks may finish after close,
+  while obsolete pending updates are discarded. Models retain their own threading contracts.
+- Recompile consumers and deploy Java/browser resources together.
+
 ## [0.2.1]
 
 - Local camera QR scanner with explicit permission and application acknowledgement.

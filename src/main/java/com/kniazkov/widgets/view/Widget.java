@@ -756,7 +756,14 @@ public abstract class Widget<S extends Style> implements Entity, HandlesEvents, 
             subset.put(property, newBinding);
             return newBinding;
         } else {
-            return property.cast(existingBinding);
+            /*
+             * Every insertion uses this exact Property<T> key and Binding<T> factory.
+             * Revalidating by reading the model here would wait for the database while
+             * holding the widget monitor, which its notification callback may need.
+             */
+            @SuppressWarnings("unchecked")
+            final Binding<T> typed = (Binding<T>) existingBinding;
+            return typed;
         }
     }
 
