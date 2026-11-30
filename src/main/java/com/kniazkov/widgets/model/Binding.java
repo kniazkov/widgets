@@ -4,143 +4,340 @@
 package com.kniazkov.widgets.model;
 
 import com.kniazkov.widgets.common.Listener;
+import java.util.ArrayDeque;
+import java.util.Objects;
 
 /**
- * A utility class for binding a {@link Model} to a {@link Listener}.
- * This binding ensures that the listener is always attached to the current model,
- * and makes it easy to switch to another model without manually managing
- * listener registration.
+ * Owns a subscription to a replaceable model. Model methods and the view listener
+ * are never called with the binding monitor held: either may call a dispatcher
+ * whose callbacks re-enter this binding.
  *
- * @param <T> the type of the model data
+ * <p>Concurrent replacements invalidate older registrations immediately. A registration
+ * still being installed is removed by its installing thread. View callbacks are
+ * serialized without making another thread wait for the active callback; reentrant
+ * and concurrent updates are queued. An already selected callback may finish after
+ * replacement or close, but obsolete queued callbacks are discarded.</p>
+ *
+ * @param <T> model data type
  */
 public final class Binding<T> implements AutoCloseable {
     /**
-     * The currently bound model.
+     * Current registration; all mutable state below is guarded by this binding.
      */
-    private Model<T> model;
-
+    private Registration current;
     /**
-     * Whether this listener has been permanently detached.
+     * Permanently closed flag.
      */
     private boolean closed;
-
     /**
-     * Framework-created view of a shared style model, never a model supplied by the caller.
+     * Whether a thread is already delivering callbacks.
      */
-    private CascadingModel<T> styleModel;
-
+    private boolean draining;
     /**
-     * The listener bound to the model.
-     * This reference never changes during the lifetime of the binding.
+     * Pending callbacks, including reentrant updates.
+     */
+    private final ArrayDeque<Delivery> pending = new ArrayDeque<>();
+    /**
+     * Borrowed view listener.
      */
     private final Listener<T> listener;
 
     /**
-     * Creates a new binding between the given model and listener.
-     * Immediately invokes the listener with the model's current data,
-     * then registers the listener for future updates.
-     *
-     * @param model the model to bind to
-     * @param listener the listener that will receive model updates
+     * Subscribes and delivers the initial value, unless a subscription callback
+     * already supplied a newer value.
+     * @param model source model
+     * @param listener view listener
      */
     public Binding(final Model<T> model, final Listener<T> listener) {
-        this.listener = listener;
-        this.listener.accept(model.getData());
-        this.model = model;
-        this.model.addListener(listener);
+        this.listener = Objects.requireNonNull(listener);
+        this.replace(Objects.requireNonNull(model), null);
     }
 
     /**
-     * Wraps a style model in a local owned cascade.
-     *
      * @param base shared style source
      * @param listener view listener
      * @param <D> property type
-     * @return binding owning only the local cascade
+     * @return binding owning only its private style cascade
      */
     public static <D> Binding<D> ofStyle(final Model<D> base, final Listener<D> listener) {
-        final CascadingModel<D> owned = new CascadingModel<>(base);
-        try {
-            final Binding<D> binding = new Binding<>(owned, listener);
-            binding.styleModel = owned;
-            return binding;
-        } catch (final RuntimeException | Error failure) {
-            owned.close();
-            throw failure;
+        final Binding<D> binding = new Binding<>(listener);
+        binding.setStyleModel(base);
+        return binding;
+    }
+
+    /**
+     * @param listener view listener for an initially empty style binding
+     */
+    private Binding(final Listener<T> listener) {
+        this.listener = Objects.requireNonNull(listener);
+    }
+
+    /**
+     * @param base borrowed style source, never closed by this binding
+     */
+    public void setStyleModel(final Model<T> base) {
+        synchronized (this) {
+            this.requireOpen();
+        }
+        final CascadingModel<T> owned = new CascadingModel<>(Objects.requireNonNull(base));
+        this.replace(owned, owned);
+    }
+
+    /**
+     * @return currently selected model, also available after close
+     */
+    public synchronized Model<T> getModel() {
+        return this.current.model;
+    }
+
+    /**
+     * @param model borrowed replacement model
+     */
+    public void setModel(final Model<T> model) {
+        this.replace(Objects.requireNonNull(model), null);
+    }
+
+    /**
+     * Rejects reopening a closed binding. Must be called under the monitor.
+     */
+    private void requireOpen() {
+        if (this.closed) {
+            throw new IllegalStateException("Binding is closed");
         }
     }
 
     /**
-     * Replaces a borrowed or owned binding with a new local style cascade.
-     *
-     * @param base shared style source
+     * Selects a new generation before making any potentially blocking model calls.
+     * @param model replacement source
+     * @param owned optional privately owned cascade
      */
-    public synchronized void setStyleModel(final Model<T> base) {
-        if (this.closed) {
-            throw new IllegalStateException("Binding is closed");
-        }
-        final CascadingModel<T> owned = new CascadingModel<>(base);
-        try {
-            this.setModel(owned);
-        } finally {
-            if (this.model == owned) {
-                this.styleModel = owned;
+    private void replace(final Model<T> model, final CascadingModel<T> owned) {
+        final Registration next = new Registration(model, owned);
+        final Registration previous;
+        final boolean rejected;
+        synchronized (this) {
+            rejected = this.closed;
+            if (!rejected && this.current != null && !this.current.retired
+                    && this.current.model == model) {
+                return;
+            }
+            if (rejected) {
+                previous = null;
             } else {
+                previous = this.current;
+                this.current = next;
+                this.pending.clear();
+                if (previous != null) {
+                    previous.retired = true;
+                }
+            }
+        }
+        if (rejected) {
+            if (owned != null) {
                 owned.close();
             }
-        }
-    }
-
-    /**
-     * Detaches the upstream listener only for a privately owned cascade.
-     */
-    private void closeStyleModel() {
-        if (this.styleModel != null) {
-            this.styleModel.close();
-            this.styleModel = null;
-        }
-    }
-
-    /**
-     * Returns the currently bound model.
-     *
-     * @return the current model
-     */
-    public Model<T> getModel() {
-        return this.model;
-    }
-
-    /**
-     * Changes the bound model. Automatically removes the listener from the old model
-     * and attaches it to the new model. If the new model is the same as the current one,
-     * no action is taken.
-     *
-     * @param model the new model to bind to
-     */
-    public synchronized void setModel(Model<T> model) {
-        if (this.closed) {
             throw new IllegalStateException("Binding is closed");
         }
-        if (this.model != model) {
-            this.model.removeListener(this.listener);
-            this.closeStyleModel();
-            this.model = model;
-            this.model.addListener(this.listener);
-            this.listener.accept(model.getData());
+        try {
+            this.install(next);
+        } finally {
+            this.release(previous);
         }
     }
+
     /**
-     * Detaches only this listener, leaving the supplied model alive for its other users.
+     * Registers outside the monitor, then reads a snapshot only if no callback
+     * has already delivered data. A callback during that read supersedes the snapshot.
+     * @param entry registration to install
+     */
+    private void install(final Registration entry) {
+        try {
+            entry.model.addListener(entry);
+            final boolean read;
+            synchronized (this) {
+                read = !entry.retired && entry.revision == 0;
+            }
+            if (read) {
+                final T data = entry.model.getData();
+                this.offer(entry, data, true);
+            }
+        } catch (final RuntimeException | Error failure) {
+            synchronized (this) {
+                entry.retired = true;
+                if (this.current == entry) {
+                    this.pending.clear();
+                }
+            }
+            throw failure;
+        } finally {
+            synchronized (this) {
+                entry.installed = true;
+            }
+            this.release(entry);
+        }
+    }
+
+    /**
+     * Claims cleanup once installation has finished. In particular, close does
+     * not wait for an in-progress addListener call on another dispatcher.
+     * @param entry possibly retired registration
+     */
+    private void release(final Registration entry) {
+        synchronized (this) {
+            if (entry == null || !entry.retired || !entry.installed || entry.released) {
+                return;
+            }
+            entry.released = true;
+        }
+        try {
+            entry.model.removeListener(entry);
+        } finally {
+            if (entry.owned != null) {
+                entry.owned.close();
+            }
+        }
+    }
+
+    /**
+     * @param entry source generation
+     * @param data value to deliver
+     * @param initial whether this is the initial snapshot
+     */
+    private void offer(final Registration entry, final T data, final boolean initial) {
+        synchronized (this) {
+            if (this.closed || this.current != entry || entry.retired
+                    || (initial && entry.revision != 0)) {
+                return;
+            }
+            entry.revision++;
+            this.pending.addLast(new Delivery(entry, data));
+            if (this.draining) {
+                return;
+            }
+            this.draining = true;
+        }
+        this.drain();
+    }
+
+    /**
+     * Delivers outside all internal monitors, including when a callback throws.
+     */
+    private void drain() {
+        Throwable failure = null;
+        while (true) {
+            final Delivery delivery;
+            synchronized (this) {
+                delivery = this.pending.pollFirst();
+                if (delivery == null) {
+                    this.draining = false;
+                    break;
+                }
+                if (this.closed || this.current != delivery.entry || delivery.entry.retired) {
+                    continue;
+                }
+            }
+            try {
+                this.listener.accept(delivery.data);
+            } catch (final RuntimeException | Error error) {
+                if (failure == null) {
+                    failure = error;
+                } else if (failure != error) {
+                    failure.addSuppressed(error);
+                }
+            }
+        }
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (failure instanceof Error error) {
+            throw error;
+        }
+    }
+
+    /**
+     * Detaches subscriptions, never closing a caller-owned model.
      */
     @Override
-    public synchronized void close() {
-        if (!this.closed) {
-            this.closed = true;
-            try {
-                this.model.removeListener(this.listener);
-            } finally {
-                this.closeStyleModel();
+    public void close() {
+        final Registration entry;
+        synchronized (this) {
+            if (this.closed) {
+                return;
             }
+            this.closed = true;
+            this.pending.clear();
+            entry = this.current;
+            if (entry != null) {
+                entry.retired = true;
+            }
+        }
+        this.release(entry);
+    }
+
+    /**
+     * A strongly retained listener unique to one registration generation.
+     */
+    private final class Registration implements Listener<T> {
+        /**
+         * Borrowed source model.
+         */
+        private final Model<T> model;
+        /**
+         * Optional private cascade to release with this registration.
+         */
+        private final CascadingModel<T> owned;
+        /**
+         * Whether the installing thread has finished its external calls.
+         */
+        private boolean installed;
+        /**
+         * Whether replacement, close or failure invalidated this generation.
+         */
+        private boolean retired;
+        /**
+         * Whether a thread has claimed cleanup.
+         */
+        private boolean released;
+        /**
+         * Count of accepted notifications; protects the initial snapshot.
+         */
+        private long revision;
+
+        /**
+         * @param model source model
+         * @param owned optional private cascade
+         */
+        private Registration(final Model<T> model, final CascadingModel<T> owned) {
+            this.model = model;
+            this.owned = owned;
+        }
+
+        @Override
+        public void accept(final T data) {
+            Binding.this.offer(this, data, false);
+        }
+    }
+
+    /**
+     * One queued view update.
+     */
+    private final class Delivery {
+        /**
+         * Generation which emitted the value.
+         */
+        private final Registration entry;
+        /**
+         * Value to deliver.
+         */
+        private final T data;
+
+        /**
+         * @param entry source generation
+         * @param data value to deliver
+         */
+        private Delivery(final Registration entry, final T data) {
+            this.entry = entry;
+            this.data = data;
         }
     }
 }

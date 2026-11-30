@@ -4,6 +4,7 @@
 package com.kniazkov.widgets.model;
 
 import com.kniazkov.widgets.common.Listener;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -51,7 +52,12 @@ public abstract class SingleThreadModel<T> implements Model<T> {
      * @param data the data object to pass to each listener
      */
     protected void notifyListeners(final T data) {
-        for (Listener<T> listener : listeners.keySet()) {
+        /*
+         * A callback may close or replace its binding, changing this registry.
+         * Retain a notification snapshot so reentrant removal is safe, and new
+         * listeners start with the next notification. Bindings filter stale entries.
+         */
+        for (Listener<T> listener : new ArrayList<>(listeners.keySet())) {
             listener.accept(data);
         }
     }
