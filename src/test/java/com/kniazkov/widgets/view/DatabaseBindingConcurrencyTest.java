@@ -85,9 +85,10 @@ public final class DatabaseBindingConcurrencyTest {
             callbackEntered.countDown();
             try {
                 final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
-                while (reader.getState() != Thread.State.WAITING) {
-                    assertTrue("Reader never reached database wait: " + reader.getState(),
-                        reader.isAlive() || reader.getState() == Thread.State.NEW);
+                for (Thread.State state = reader.getState(); state != Thread.State.WAITING;
+                        state = reader.getState()) {
+                    assertFalse("Reader terminated before database wait",
+                        state == Thread.State.TERMINATED);
                     assertTrue("Reader did not wait for database", System.nanoTime() < deadline);
                     Thread.yield();
                 }
