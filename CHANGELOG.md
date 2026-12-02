@@ -4,10 +4,17 @@ Versions follow the policy in [RELEASING.ru.md](docs/maintainers/RELEASING.ru.md
 A heading describes a release candidate; publication is confirmed only by its immutable tag
 and published artifacts. Entries never imply an artifact is already on Maven Central.
 
-## [Unreleased]
+## [0.2.3]
 
 - Add `RootWidget.beep()` and configurable browser-generated tones, with gesture-based audio
   activation, bounded playback, lifecycle cleanup and an AllWidgets button example.
+- Validate tone parameters and cover blocked audio, protocol replay and resource cleanup.
+
+### Compatibility
+
+- Additive Java API; existing method signatures and protocol version numbers are unchanged.
+- Audio may require a click, tap or key press. Blocked tones are discarded without interrupting UI.
+- Upgrade Java and browser resources together, recompile consumers and reload existing tabs.
 
 ## [0.2.2]
 

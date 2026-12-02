@@ -1,6 +1,6 @@
 # Browser beep
 
-Available in the development sources; not part of the published 0.2.2 release.
+Introduced in the 0.2.3 release candidate.
 
 Send a one-time sound command from any server-side handler that has the page root:
 
