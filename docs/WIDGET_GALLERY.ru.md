@@ -21,7 +21,7 @@
 
 ## Запусти AllWidgets
 
-В Maven-проекте из [быстрого старта](ru/quick-start.md) замени зависимость `com.kniazkov:widgets-http:0.2.2` на `com.kniazkov:widgets:0.2.2`. Полная библиотека включает пример. В `<mainClass>` укажи `com.kniazkov.widgets.example.AllWidgets`. Чтобы загрузились изображение дома и значок страницы, сохрани [house.png](../www/house.png) и [widgets-icon.svg](../www/widgets-icon.svg) в каталог `www` рядом с POM.
+В Maven-проекте из [быстрого старта](ru/quick-start.md) замени зависимость `com.kniazkov:widgets-http:0.2.3` на `com.kniazkov:widgets:0.2.3`. Полная библиотека включает пример. В `<mainClass>` укажи `com.kniazkov.widgets.example.AllWidgets`. Чтобы загрузились изображение дома и значок страницы, сохрани [house.png](../www/house.png) и [widgets-icon.svg](../www/widgets-icon.svg) в каталог `www` рядом с POM.
 
 ```sh
 mvn compile exec:java

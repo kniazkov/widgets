@@ -41,6 +41,7 @@ function resumeOnline() {
 window.addEventListener("online", resumeOnline);
 
 function stopClientRecovery() {
+    disposeBeep();
     pushChannel?.dispose();
     pushChannel = null;
     window.removeEventListener("online", resumeOnline);

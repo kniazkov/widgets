@@ -40,6 +40,7 @@
     ],
     "client": [
         "client/lifecycle.js",
+        "client/audio.js",
         "client/errors.js",
         "client/protocol.js",
         "client/synchronization.js"

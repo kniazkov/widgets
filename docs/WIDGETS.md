@@ -21,7 +21,7 @@ Choose a task below, or [look up a Java class](#classes). Each entry includes a 
 
 ## Run AllWidgets
 
-In the [quick-start Maven project](en/quick-start.md), replace the dependency `com.kniazkov:widgets-http:0.2.2` with `com.kniazkov:widgets:0.2.2`. The full artifact includes the example. Set `<mainClass>` to `com.kniazkov.widgets.example.AllWidgets`. For the house photo and the favicon, save [house.png](../www/house.png) and [widgets-icon.svg](../www/widgets-icon.svg) in a `www` directory next to your POM.
+In the [quick-start Maven project](en/quick-start.md), replace the dependency `com.kniazkov:widgets-http:0.2.3` with `com.kniazkov:widgets:0.2.3`. The full artifact includes the example. Set `<mainClass>` to `com.kniazkov.widgets.example.AllWidgets`. For the house photo and the favicon, save [house.png](../www/house.png) and [widgets-icon.svg](../www/widgets-icon.svg) in a `www` directory next to your POM.
 
 ```sh
 mvn compile exec:java

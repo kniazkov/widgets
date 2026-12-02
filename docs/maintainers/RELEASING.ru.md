@@ -2,8 +2,8 @@
 
 ## Политика версий
 
-Maven-координаты: `com.kniazkov:widgets:MAJOR.MINOR.PATCH`. Первая новая база —
-**0.2.2**, кандидат на выпуск после накопленных изменений исторической 0.1.
+Maven-координаты: `com.kniazkov:widgets:MAJOR.MINOR.PATCH`. Текущий кандидат —
+**0.2.3**, со звуковым сигналом в браузере по команде приложения.
 Наличие этой версии в pom/CHANGELOG не означает публикацию на Maven Central.
 
 До 1.0 несовместимые API/протокольные изменения увеличивают MINOR, совместимые
@@ -112,8 +112,8 @@ browser suite. E2E подменяет JS на клиент без build ID/с н
 После зелёных проверок и слияния на выбранном проверенном commit:
 
 ```sh
-git tag -a v0.2.2 -m 'Widgets 0.2.2' <проверенный-SHA>
-git push origin v0.2.2
+git tag -a v0.2.3 -m 'Widgets 0.2.3' <проверенный-SHA>
+git push origin v0.2.3
 ```
 
 Сборка тега проверяет пакет с временным ключом. Для публикации открой проверенный тег
@@ -145,7 +145,7 @@ mvn deploy
 ```
 
 Maven подписывает родительский POM `widgets-modules` и пять библиотек версии
-`0.2.2`: `widgets`, `widgets-core`, `widgets-http`, `widgets-db` и `widgets-images`.
+`0.2.3`: `widgets`, `widgets-core`, `widgets-http`, `widgets-db` и `widgets-images`.
 У каждой библиотеки в пакете есть POM, основной JAR, исходники и Javadoc. Если
 локально несколько ключей, укажи нужный отпечаток через `-Dgpg.keyname=ОТПЕЧАТОК`.
 

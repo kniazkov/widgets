@@ -646,6 +646,28 @@ describe("versioned update stream", () => {
         expect(dom.window.document.getElementById("client-error-overlay")).toBeNull();
     });
 
+    it("dispatches beep once per sequence and continues when audio is unavailable", () => {
+        const harness = ready();
+        const receipt = frame(0, [
+            { ...command(1, "beep"), frequency: 880, duration: 120, volume: 0.15 },
+            command(2)
+        ]);
+        // JSDOM has no AudioContext: the actual beep handler must still accept the update.
+        expect(harness.processUpdates(receipt)).toBe(true);
+        expect(harness.checkpoint()).toBe(2);
+        let calls = 0;
+        harness.useAction("beep", () => {
+            calls++;
+            return true;
+        });
+        expect(harness.processUpdates(receipt)).toBe(true);
+        expect(calls).toBe(0);
+        const next = frame(2, [{ ...receipt.updates[0], sequence: 3 }]);
+        expect(harness.processUpdates(next)).toBe(true);
+        expect(harness.processUpdates(next)).toBe(true);
+        expect(calls).toBe(1);
+    });
+
     it.each(["unknown command", "set text", "set hidden"])(
         "never accepts a failed %s or a later command in its frame",
         action => {
