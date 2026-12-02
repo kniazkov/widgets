@@ -30,4 +30,4 @@ is the handler passed to `onClick`. A click increments the model. The text follo
 
 Use JDK 21 and Maven 3.9. Add `com.kniazkov:widgets-http:0.2.2` to your POM. The [Maven quick start](docs/en/quick-start.md) includes the complete POM, the Java file and the command to run it.
 
-[Examples](src/main/java/com/kniazkov/widgets/example) · [MIT license](LICENSE)
+[Browser beep](docs/en/sound.md) · [Examples](src/main/java/com/kniazkov/widgets/example) · [MIT license](LICENSE)

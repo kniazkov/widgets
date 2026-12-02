@@ -4,6 +4,11 @@ Versions follow the policy in [RELEASING.ru.md](docs/maintainers/RELEASING.ru.md
 A heading describes a release candidate; publication is confirmed only by its immutable tag
 and published artifacts. Entries never imply an artifact is already on Maven Central.
 
+## [Unreleased]
+
+- Add `RootWidget.beep()` and configurable browser-generated tones, with gesture-based audio
+  activation, bounded playback, lifecycle cleanup and an AllWidgets button example.
+
 ## [0.2.2]
 
 - Fix database/UI lock inversions during property reads, model replacement and disposal.

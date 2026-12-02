@@ -227,6 +227,7 @@ function reconcileTextInputs() {
 
 // These wire names must match the update actions serialized by the Java server.
 const actionHandlers = {
+    beep: playBeep,
     "set input debounce": setInputDebounce,
     "create widget": createWidget,
     reset: reset,

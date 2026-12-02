@@ -555,6 +555,28 @@ public final class RootWidget extends Widget<RootWidgetStyle>
     }
 
     /**
+     * Requests a short browser beep (880 Hz, 120 ms, volume 0.15).
+     * Sound requires browser permission, normally unlocked by a click, tap or key press.
+     * Blocked sounds are discarded, not replayed after a later interaction.
+     */
+    public void beep() {
+        this.beep(880, 120, 0.15);
+    }
+
+    /**
+     * Requests a synthesized sine tone in the active page. A new beep replaces a playing one.
+     * Unsupported or blocked audio is silently skipped and does not interrupt UI updates.
+     *
+     * @param frequency frequency from 20 to 20000 Hz
+     * @param duration duration from 10 to 5000 milliseconds
+     * @param volume finite gain from 0 to 1; zero is silent
+     * @throws IllegalArgumentException if any argument is outside its range
+     */
+    public void beep(final int frequency, final int duration, final double volume) {
+        this.pushUpdate(new com.kniazkov.widgets.protocol.Beep(frequency, duration, volume));
+    }
+
+    /**
      * Sends a small file to the current browser without a public HTTP URL.
      * The application must check permissions before calling; the file is not stored on the server.
      * The browser may require the user's permission to download the file.

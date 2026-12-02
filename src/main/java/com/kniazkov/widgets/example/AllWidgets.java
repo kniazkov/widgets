@@ -1734,6 +1734,9 @@ public class AllWidgets {
         final TextWidget iconResult = feedback("Not clicked yet");
         icon.onClick(event -> iconResult.setText("Icon action clicked"));
         row.add(variant("Image child", icon, iconResult));
+        final Button beep = new Button("Beep");
+        beep.onClick(event -> root.beep());
+        row.add(variant("Sound feedback", beep));
         final Button disabled = new Button("Disabled");
         disabled.disable();
         row.add(variant("Disabled", disabled));
