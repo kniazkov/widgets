@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-test.use({ launchOptions: { args: ["--autoplay-policy=user-gesture-required"] } });
+// Web Audio needs the document policy: user-gesture-required only gates cross-origin frames.
+test.use({ launchOptions: { args: ["--autoplay-policy=document-user-activation-required"] } });
 
 for (const gesture of ["click", "keyboard"]) {
     test(`beep plays after a ${gesture} and an asynchronous server reply`, async ({ page }) => {
@@ -21,6 +22,12 @@ for (const gesture of ["click", "keyboard"]) {
             };
             const command = { frequency: 880, duration: 120, volume: 0.15 };
             playBeep(command);
+            // Capture before Playwright evaluation can grant transient user activation.
+            window.initialAudio = {
+                state: beepContext.state,
+                started: window.stats.started,
+                activated: navigator.userActivation.hasBeenActive
+            };
             document.querySelector("button").onclick = () => setTimeout(() => playBeep(command), 30);
         `;
         await page.route("http://beep.test/", route =>
@@ -30,7 +37,11 @@ for (const gesture of ["click", "keyboard"]) {
             })
         );
         await page.goto("http://beep.test/");
-        expect(await page.evaluate(() => window.stats.started)).toBe(0);
+        expect(await page.evaluate(() => window.initialAudio)).toEqual({
+            state: "suspended",
+            started: 0,
+            activated: false
+        });
         if (gesture === "click") {
             await page.getByRole("button").click();
         } else {
