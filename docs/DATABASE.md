@@ -199,6 +199,40 @@ Callbacks cannot write to the database or wait for another thread. For a browser
 page, enqueue the record list for page-owned reconciliation rather than waiting
 for the page lock on the database dispatcher.
 
+### Binding an ordered result to a panel
+
+Attach an empty `Panel` to a page and dedicate its child list to the binding.
+Give each tab its own limit model, even when all tabs share a query.
+
+```java
+Panel visible = new Panel();
+root.add(visible);
+IntegerModel limit = new IntegerModel(2);
+LiveRecordPanel binding = LiveRecordPanel.bind(visible, adults, limit, record -> {
+    InputField editor = new InputField();
+    editor.setTextModel(record.model(name));
+    return new Section(editor);
+});
+```
+
+Changing the limit to `LiveRecordPanel.SHOW_ALL` shows the entire result. A limit
+of zero shows no blocks. The factory is called only for visible records, and
+records that remain visible reuse the same widget by UUID, including on reorder.
+A block that leaves the visible prefix is disposed and is created anew if it later
+comes back. The factory returns detached, fresh blocks and the page should not
+change the panel's children independently.
+
+The database dispatcher only submits the latest result for reconciliation. The
+binding applies it in the page context, and older queued work cannot overwrite
+a more recent view. Closing the page closes its binding automatically; calling
+`binding.close()` stops accepting updates and queues cleanup. It does not affect
+another tab's binding.
+
+Run [LiveRecordPanelExample](../src/main/java/com/kniazkov/widgets/example/LiveRecordPanelExample.java)
+and open it in two tabs to try independent limits, shared record models, and one
+batch that changes the order. To start it from the repository root, run
+`./run.sh com.kniazkov.widgets.example.LiveRecordPanelExample`.
+
 ## Persistence formats
 
 Every durable backend stores a schema catalog in addition to records. The catalog has format
