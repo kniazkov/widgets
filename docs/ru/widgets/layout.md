@@ -26,7 +26,11 @@ root.add(new Section(new TextWidget("Tonight")));
 ```java
 var card = new Panel(new Section(new TextWidget("Moon")));
 card.setPadding(16);
+card.insert(0, new Section(new TextWidget("Star")));
+card.move(0, 1); // Moon, then Star
 ```
+
+Используй `insert(index, block)` для вставки от нуля до количества детей включительно. У `move(from, to)` второй аргумент — конечный индекс уже прикреплённого блока. При перемещении сохраняются виджет, его модели и элемент в браузере. В примере **Panel ordering** блоки перемещаются кнопками, а не перетаскиванием.
 
 [Вложенные блочные и строчные контейнеры](#shot-layout-composition) · [Java](../../../src/main/java/com/kniazkov/widgets/view/Panel.java)
 

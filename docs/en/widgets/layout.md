@@ -26,7 +26,11 @@ Group blocks into a card or page region. Padding, background, border and size ar
 ```java
 var card = new Panel(new Section(new TextWidget("Moon")));
 card.setPadding(16);
+card.insert(0, new Section(new TextWidget("Star")));
+card.move(0, 1); // Moon, then Star
 ```
+
+Use `insert(index, block)` for positions from 0 through the child count. Use `move(from, to)` for an existing child; `to` is its final index. Moving keeps the widget, its models and browser element. The **Panel ordering** gallery example uses buttons rather than dragging.
 
 [Nested block and inline containers](#shot-layout-composition) · [Java](../../../src/main/java/com/kniazkov/widgets/view/Panel.java)
 
