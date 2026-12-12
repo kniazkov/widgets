@@ -101,7 +101,8 @@ function initEditableText(widget) {
         if (event.isComposing) widget._composingText = true;
         edited();
     });
-    listenWidget(widget, "blur", () => {
+    listenWidget(widget, "blur", event => {
+        if (isLocalEditingControl(event.relatedTarget, widget)) return;
         widget._flushTextInput();
         widget._applyDeferredText();
     });

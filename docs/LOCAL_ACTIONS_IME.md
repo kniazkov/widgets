@@ -10,6 +10,21 @@ Local UI effects do not authorize business operations and are not rolled back on
 A new tab may still be blocked by browser policy; delayed/server-triggered opening cannot
 preserve the original user activation.
 
+Use `EditSelection.insert(editor, text, reveal)`, `wrap(editor, before, after, reveal)`
+or `prefixLines(editor, prefix, reveal)` to edit the browser's current selection.
+Insertion replaces the selection or inserts at the caret. Wrapping keeps the
+original text selected, or puts a collapsed caret between the two markers when
+nothing is selected. A line prefix affects only lines touched by the selection; a
+selection ending exactly at the next line's start does not include that next line.
+Pass `true` to focus and scroll the editor into view in the same click.
+
+The edit is all-or-nothing: an unavailable, read-only, disabled or composing editor
+is left untouched. A native maximum length applies in UTF-16 units, and a single-line
+input rejects line breaks. The normal input event applies debounce and stale-echo
+protection. Moving focus to an editing button does not flush the text beforehand;
+if the click also sends a business command, only the final text is flushed before it.
+An ordinary blur or form submit still flushes pending committed input.
+
 `InputField.setInputDebounce(0..2000)` configures trailing-edge delivery, immediate by default.
 Committed text flushes before blur and business commands. Intermediate IME input stays local;
 compositionend and the duplicate final input submit once. Deferred normalization cannot replace

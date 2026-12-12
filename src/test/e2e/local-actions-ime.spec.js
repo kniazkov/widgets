@@ -117,3 +117,73 @@ test("new tab opens within the original click and has no opener", async ({ page 
     expect(await opened.evaluate(() => window.opener)).toBeNull();
     await opened.close();
 });
+
+const formatting = page => page.getByRole("textbox", { name: "Formatting editor" });
+const toolbar = (page, name) => page.getByRole("button", { name, exact: true });
+const committed = (page, count) =>
+    page.getByText("Committed formatting edits: " + count, { exact: true });
+
+test("mouse insertion uses the middle of the unsent Cyrillic draft before form submit", async ({
+    page
+}) => {
+    await delayedTransport(page);
+    await page.goto("/local-actions");
+    const editor = formatting(page);
+    await expect(editor).toHaveValue("");
+    await hold(page);
+    await editor.fill("мо🙂ст");
+    await editor.evaluate(node => node.setSelectionRange(4, 4));
+    await toolbar(page, "Insert star").click();
+    await expect(editor).toHaveValue("мо🙂★ст");
+    await expect(editor).toBeFocused();
+    expect(await editor.evaluate(node => [node.selectionStart, node.selectionEnd])).toEqual([5, 5]);
+    await expect(committed(page, 0)).toBeVisible();
+
+    await toolbar(page, "Submit formatted draft").click();
+    await release(page);
+    await expect(page.getByText("Submitted formatted: мо🙂★ст")).toBeVisible();
+    await expect(committed(page, 1)).toBeVisible();
+});
+
+test("keyboard activates wrap with an empty selection and prefixes selected lines", async ({
+    page
+}) => {
+    await page.goto("/local-actions");
+    const editor = formatting(page);
+    await expect(editor).toHaveValue("");
+    await editor.fill("🙂");
+    await editor.evaluate(node => node.setSelectionRange(0, 0));
+    await editor.press("Tab");
+    const insert = toolbar(page, "Insert star");
+    // Some browser keyboard policies skip buttons in Tab navigation; activate the button by key.
+    if (await insert.evaluate(node => node === document.activeElement)) await insert.press("Tab");
+    await toolbar(page, "Wrap in bold markers").press("Enter");
+    await expect(editor).toHaveValue("****🙂");
+    expect(await editor.evaluate(node => [node.selectionStart, node.selectionEnd])).toEqual([2, 2]);
+
+    await editor.fill("А🙂\nБ\nВ");
+    await editor.evaluate(node => node.setSelectionRange(1, 6));
+    await toolbar(page, "Quote selected lines").press("Space");
+    await expect(editor).toHaveValue("> А🙂\n> Б\nВ");
+    expect(await editor.evaluate(node => [node.selectionStart, node.selectionEnd])).toEqual([
+        3, 10
+    ]);
+});
+
+test("formatting rejects length overflow and does not edit active IME composition", async ({
+    page
+}) => {
+    await page.goto("/local-actions");
+    const editor = formatting(page);
+    await expect(editor).toHaveValue("");
+    await editor.fill("x".repeat(128));
+    await toolbar(page, "Insert star").click();
+    await expect(editor).toHaveValue("x".repeat(128));
+    await editor.evaluate(node => {
+        node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+        node.value = "未確定";
+        node.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
+    });
+    await toolbar(page, "Wrap in bold markers").click();
+    await expect(editor).toHaveValue("未確定");
+});

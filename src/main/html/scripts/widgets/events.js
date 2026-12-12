@@ -82,6 +82,12 @@ function resetInteractionState() {
 
 function initPointerEvents(widget, activeOnPointerDown) {
     widget._activeOnPointerDown = activeOnPointerDown;
+    listenWidget(widget, "mousedown", event => {
+        if (event.button === 0 && isLocalEditingControl(widget, document.activeElement)) {
+            // A mouse toolbar click can edit the still-focused editor's live selection.
+            event.preventDefault();
+        }
+    });
     listenWidget(widget, "click", function (event) {
         if (
             widget.tagName === "A" &&
