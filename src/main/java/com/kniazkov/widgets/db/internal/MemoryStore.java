@@ -97,6 +97,20 @@ final class MemoryStore implements Store {
     }
 
     /**
+     * @param action snapshot observer
+     */
+    void observeSnapshot(final Runnable action) {
+        this.database.observeSnapshot(action);
+    }
+
+    /**
+     * @param action observer detachment
+     */
+    void detachObserver(final Runnable action) {
+        this.database.detachObserver(action);
+    }
+
+    /**
      * Removes a prevalidated record after commit.
      *
      * @param record record
