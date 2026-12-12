@@ -56,3 +56,42 @@ test("column moves the existing cell and rejects a cycle without adding a row", 
     await page.getByRole("button", { name: "Reject table cycle" }).click();
     await expect(page.getByText("Cycle rejected; rows: 2")).toBeVisible();
 });
+
+test("programmatic Panel moves preserve server and DOM order, draft and subscription", async ({
+    page
+}) => {
+    await page.goto("/all-widgets");
+    const blocks = page.locator('[aria-label="Ordered blocks"] > *');
+    const draft = page.getByRole("textbox", { name: "Block A draft" });
+    const assertOrder = async labels => {
+        await expect(blocks).toHaveText(labels);
+        await expect(page.getByText("Server order: " + labels.join(", "))).toBeVisible();
+    };
+    await assertOrder(["A", "B", "C"]);
+    await draft.fill("Saved draft");
+    await expect(page.getByText("Draft changes: 1", { exact: true })).toBeVisible();
+    const original = await draft.elementHandle();
+    const assertDraft = async () => {
+        await expect(draft).toHaveValue("Saved draft");
+        expect(await draft.evaluate((node, previous) => node === previous, original)).toBe(true);
+        await expect(page.getByText("Draft changes: 1", { exact: true })).toBeVisible();
+    };
+    const forward = page.getByRole("button", { name: "Move first block to end" });
+    const backward = page.getByRole("button", { name: "Move last block to front" });
+    await backward.click();
+    await assertOrder(["C", "A", "B"]);
+    await assertDraft();
+    await forward.click();
+    await assertOrder(["A", "B", "C"]);
+    await assertDraft();
+
+    // Also move the block that actually contains the draft input.
+    await forward.click();
+    await assertOrder(["B", "C", "A"]);
+    await assertDraft();
+    await backward.click();
+    await assertOrder(["A", "B", "C"]);
+    await assertDraft();
+    await draft.fill("Updated draft");
+    await expect(page.getByText("Draft changes: 2", { exact: true })).toBeVisible();
+});

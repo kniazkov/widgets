@@ -21,6 +21,7 @@ import com.kniazkov.widgets.view.ActiveImage;
 import com.kniazkov.widgets.view.ActiveImageStyle;
 import com.kniazkov.widgets.view.ActiveText;
 import com.kniazkov.widgets.view.ActiveTextStyle;
+import com.kniazkov.widgets.view.BlockWidget;
 import com.kniazkov.widgets.view.Button;
 import com.kniazkov.widgets.view.ButtonStyle;
 import com.kniazkov.widgets.view.Carousel;
@@ -256,6 +257,7 @@ public class AllWidgets {
         addOverlayStacks(root);
         addTables(root);
         addGestureWidgets(root);
+        addPanelOrdering(root);
         addLayoutWidgets(root);
         addAdaptiveLayouts(root);
         addAdaptiveForm(root);
@@ -1175,6 +1177,54 @@ public class AllWidgets {
             + (carousel.getSelectedIndexModel().getData() + 1)));
         card.add(new Section(carousel));
         card.add(new Section(selected));
+    }
+
+    /**
+     * Demonstrates programmatic moves while an editor remains in the same block.
+     *
+     * @param root gallery root
+     */
+    private static void addPanelOrdering(final RootWidget root) {
+        final Panel card = addCard(root, "Panel ordering",
+            "Move blocks with buttons; the editor stays attached to its original model.");
+        final InputField draft = new InputField();
+        draft.setAccessibleName("Block A draft");
+        final StringModel model = new StringModel();
+        draft.setTextModel(model);
+        final TextWidget changes = new TextWidget("Draft changes: 0");
+        final AtomicInteger updates = new AtomicInteger();
+        draft.onTextInput(value -> changes.setText("Draft changes: " + updates.incrementAndGet()));
+
+        final Section first = new Section(new TextWidget("A"), draft);
+        final Section second = new Section(new TextWidget("B"));
+        final Section third = new Section(new TextWidget("C"));
+        final Panel order = new Panel(first, third);
+        order.setAccessibleName("Ordered blocks");
+        order.insert(1, second);
+
+        final Button forward = new Button("Move first block to end");
+        final Button backward = new Button("Move last block to front");
+        final TextWidget status = new TextWidget("Server order: A, B, C");
+        final Runnable reportOrder = () -> {
+            final List<String> labels = new ArrayList<>();
+            for (int index = 0; index < order.getChildCount(); index++) {
+                final BlockWidget<?> block = order.getChild(index);
+                labels.add(block == first ? "A" : block == second ? "B" : "C");
+            }
+            status.setText("Server order: " + String.join(", ", labels));
+        };
+        forward.onClick(event -> {
+            order.move(0, order.getChildCount() - 1);
+            reportOrder.run();
+        });
+        backward.onClick(event -> {
+            order.move(order.getChildCount() - 1, 0);
+            reportOrder.run();
+        });
+        card.add(new Section(backward, forward));
+        card.add(order);
+        card.add(new Section(status));
+        card.add(new Section(changes));
     }
 
     /**

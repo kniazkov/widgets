@@ -5,6 +5,7 @@ package com.kniazkov.widgets.view;
 
 import com.kniazkov.widgets.controller.HandlesPointerEvents;
 import com.kniazkov.widgets.protocol.AppendChild;
+import com.kniazkov.widgets.protocol.InsertChild;
 import com.kniazkov.widgets.protocol.RemoveChild;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,6 +90,49 @@ public class Panel extends BlockWidget<PanelStyle> implements BlockContainer,
     @Override
     public void add(final BlockWidget<?> widget) {
         this.appendChild(widget);
+    }
+
+    /**
+     * Inserts a block before the child at the given index, or appends it at the end.
+     * A block already in this panel must be reordered with {@link #move(int, int)}.
+     *
+     * @param index insertion position from zero through the current child count
+     * @param widget block to insert
+     * @throws IndexOutOfBoundsException when the insertion position is invalid
+     * @throws IllegalArgumentException when the block cannot attach to this panel
+     */
+    public void insert(final int index, final BlockWidget<?> widget) {
+        if (index < 0 || index > this.children.size()) {
+            throw new IndexOutOfBoundsException("Invalid block insertion index: " + index);
+        }
+        Objects.requireNonNull(widget, "widget").validateAttachment(this);
+        this.children.add(index, widget);
+        widget.attachTo(this, () -> new InsertChild(widget.getId(), this.getId(), index));
+    }
+
+    /**
+     * Moves an existing block to its final index without detaching it.
+     * Moving a block to its current position does not send a browser update.
+     *
+     * @param from original zero-based position
+     * @param to final zero-based position
+     * @throws IndexOutOfBoundsException when either position does not exist
+     * @throws IllegalStateException when this panel has been disposed
+     */
+    public void move(final int from, final int to) {
+        this.requireUsable();
+        Objects.checkIndex(from, this.children.size());
+        Objects.checkIndex(to, this.children.size());
+        if (from == to) {
+            return;
+        }
+        final BlockWidget<?> widget = this.children.remove(from);
+        this.children.add(to, widget);
+        /*
+         * InsertChild chooses the reference child in the old DOM order, before the move.
+         */
+        final int insertionIndex = from < to ? to + 1 : to;
+        this.pushUpdate(new InsertChild(widget.getId(), this.getId(), insertionIndex));
     }
 
     /**
