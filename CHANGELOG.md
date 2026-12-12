@@ -4,6 +4,12 @@ Versions follow the policy in [RELEASING.ru.md](docs/maintainers/RELEASING.ru.md
 A heading describes a release candidate; publication is confirmed only by its immutable tag
 and published artifacts. Entries never imply an artifact is already on Maven Central.
 
+## [0.2.4]
+
+- Open the next compatible release candidate for the Imageboard prerequisites.
+- No public API changes in this version bump. Continue using the published release
+  until the candidate is published.
+
 ## [0.2.3]
 
 - Add `RootWidget.beep()` and configurable browser-generated tones, with gesture-based audio
