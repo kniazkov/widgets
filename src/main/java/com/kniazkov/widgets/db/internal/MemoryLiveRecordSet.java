@@ -16,11 +16,18 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Live query result maintained by a {@link MemoryStore}.
  */
 final class MemoryLiveRecordSet implements LiveRecordSet {
+    /**
+     * Logs failed change notifications without interrupting later subscriptions.
+     */
+    private static final Logger LOGGER = Logger.getLogger(MemoryLiveRecordSet.class.getName());
     /**
      * Store.
      */
@@ -45,6 +52,12 @@ final class MemoryLiveRecordSet implements LiveRecordSet {
      * Listener set.
      */
     private final Set<RecordSetListener> listeners;
+
+    /**
+     * Independent snapshot registrations, confined to the database dispatcher.
+     */
+    private final Set<SnapshotSubscription> snapshots = Collections.newSetFromMap(
+        new IdentityHashMap<>());
 
     /**
      * Creates a live result.
@@ -86,6 +99,7 @@ final class MemoryLiveRecordSet implements LiveRecordSet {
         final int oldIndex = this.records.indexOf(affected);
         if (field != null && !this.dependencies.contains(field)) {
             if (oldIndex >= 0) {
+                this.emitSnapshot();
                 this.emit(
                     new RecordChange(
                         RecordChange.Kind.UPDATED,
@@ -132,6 +146,7 @@ final class MemoryLiveRecordSet implements LiveRecordSet {
         } else {
             return;
         }
+        this.emitSnapshot();
         this.emit(change);
     }
 
@@ -148,6 +163,7 @@ final class MemoryLiveRecordSet implements LiveRecordSet {
         this.records = this.evaluate();
         final Set<MemoryRecord> candidates = new java.util.LinkedHashSet<>(previous);
         candidates.addAll(this.records);
+        boolean changed = false;
         for (final MemoryRecord record : candidates) {
             final int before = previous.indexOf(record);
             final int after = this.records.indexOf(record);
@@ -164,7 +180,30 @@ final class MemoryLiveRecordSet implements LiveRecordSet {
             } else {
                 kind = RecordChange.Kind.UPDATED;
             }
+            changed = true;
             this.emit(new RecordChange(kind, record, before, after));
+        }
+        if (changed) {
+            this.emitSnapshot();
+        }
+    }
+
+    /**
+     * Captures the final membership once, independently of the number of legacy changes.
+     */
+    private void emitSnapshot() {
+        if (this.snapshots.isEmpty()) {
+            return;
+        }
+        final List<DataRecord> snapshot = List.copyOf(this.records);
+        for (final SnapshotSubscription subscription : List.copyOf(this.snapshots)) {
+            this.store.notifyAfterCommit(() -> {
+                try {
+                    subscription.deliver(snapshot);
+                } catch (final RuntimeException failure) {
+                    LOGGER.log(Level.WARNING, "Record snapshot listener failed", failure);
+                }
+            });
         }
     }
 
@@ -192,5 +231,66 @@ final class MemoryLiveRecordSet implements LiveRecordSet {
         );
         this.store.run(() -> this.listeners.add(checked));
         return () -> this.store.run(() -> this.listeners.remove(checked));
+    }
+
+    @Override
+    public Subscription subscribeSnapshots(final Consumer<? super List<DataRecord>> listener) {
+        final var subscription = new SnapshotSubscription(Objects.requireNonNull(
+            listener, "listener"));
+        return this.store.call(() -> {
+            /*
+             * Read and register on one dispatcher turn. A commit cannot fall in between
+             * the initial snapshot and the observer becoming visible to the next update.
+             */
+            this.snapshots.add(subscription);
+            try {
+                subscription.deliver(List.copyOf(this.records));
+            } catch (final RuntimeException | Error failure) {
+                subscription.close();
+                throw failure;
+            }
+            return subscription;
+        });
+    }
+
+    /**
+     * One independent registration; queued notifications check it again before delivery.
+     */
+    private final class SnapshotSubscription implements Subscription {
+        /**
+         * Listener, cleared after detachment to release its application state.
+         */
+        private volatile Consumer<? super List<DataRecord>> listener;
+
+        /**
+         * @param listener registered observer
+         */
+        private SnapshotSubscription(final Consumer<? super List<DataRecord>> listener) {
+            this.listener = listener;
+        }
+
+        /**
+         * @param snapshot immutable final order
+         */
+        private void deliver(final List<DataRecord> snapshot) {
+            final Consumer<? super List<DataRecord>> active = this.listener;
+            if (active != null) {
+                MemoryLiveRecordSet.this.store.observeSnapshot(() -> active.accept(snapshot));
+            }
+        }
+
+        @Override
+        public void close() {
+            if (this.listener != null) {
+                /*
+                 * Serialize with delivery so no queued callback can start after close returns.
+                 */
+                MemoryLiveRecordSet.this.store.detachObserver(() -> {
+                    this.listener = null;
+                    MemoryLiveRecordSet.this.snapshots.remove(this);
+                });
+                this.listener = null;
+            }
+        }
     }
 }

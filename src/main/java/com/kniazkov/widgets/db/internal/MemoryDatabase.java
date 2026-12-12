@@ -244,6 +244,40 @@ public final class MemoryDatabase implements Database {
     }
 
     /**
+     * Runs a snapshot observer without allowing reentrant writes to overtake the notification.
+     *
+     * @param action snapshot notification
+     */
+    void observeSnapshot(final Runnable action) {
+        final boolean previous = this.publishing;
+        this.publishing = true;
+        try {
+            action.run();
+        } finally {
+            this.publishing = previous;
+        }
+    }
+
+    /**
+     * Detaches an observer even during recovery, without rejecting normal shutdown cleanup.
+     *
+     * @param action detachment on the dispatcher
+     */
+    void detachObserver(final Runnable action) {
+        try {
+            this.dispatcher.run(() -> {
+                if (!this.closed) {
+                    action.run();
+                }
+            });
+        } catch (final RejectedExecutionException failure) {
+            if (!this.closed) {
+                throw failure;
+            }
+        }
+    }
+
+    /**
      * Rejects reentrant mutations while observers receive a consistent snapshot.
      */
     void requireWritable() {

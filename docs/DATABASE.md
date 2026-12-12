@@ -172,6 +172,33 @@ Subscription subscription = adults.subscribe(change -> {
 Keep the `Subscription` for as long as updates are required and call `subscription.close()` when
 the consumer is discarded.
 
+### Observing a whole ordered result
+
+Use `subscribeSnapshots` when a consumer needs the final order rather than applying
+individual `RecordChange` indices. There is no gap between reading the starting
+result and subscribing: the first notification is delivered on the database
+dispatcher in the same turn as registration, even if the result is empty.
+
+```java
+try (Subscription views = adults.subscribeSnapshots(records -> {
+    System.out.println(records.stream().map(record -> record.model(name).getData()).toList());
+})) {
+    // A single successful transaction prints one final result, even if many positions change.
+    database.commit(List.of(firstDraft, secondDraft), List.of());
+}
+```
+
+A successful transaction affecting the result sends one final list. Value changes
+to matching records also notify, even without a change in membership or order.
+Failed transactions and writes that do not affect this result send nothing. The
+list cannot be mutated; its member records are still live objects, not historical
+copies of their fields. Closing a registration is idempotent. The older
+`subscribe(RecordSetListener)` API still delivers individual events.
+
+Callbacks cannot write to the database or wait for another thread. For a browser
+page, enqueue the record list for page-owned reconciliation rather than waiting
+for the page lock on the database dispatcher.
+
 ## Persistence formats
 
 Every durable backend stores a schema catalog in addition to records. The catalog has format
