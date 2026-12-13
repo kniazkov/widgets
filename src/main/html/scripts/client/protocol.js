@@ -247,6 +247,7 @@ const actionHandlers = {
     "set hidden": setHiddenFlag,
     "set countdown deadline": setCountdownDeadline,
     "set text": setText,
+    "set markdown presentation": setMarkdownPresentation,
     "set suggestions": setSuggestions,
     "set choice state": setChoiceState,
     "set data table": setDataTable,

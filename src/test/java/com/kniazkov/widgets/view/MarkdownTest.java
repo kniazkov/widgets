@@ -4,6 +4,7 @@
 package com.kniazkov.widgets.view;
 
 import com.kniazkov.widgets.model.StringModel;
+import com.kniazkov.widgets.common.Color;
 import com.kniazkov.widgets.common.FontSize;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
@@ -36,6 +37,36 @@ public final class MarkdownTest {
         assertEquals(1, sandbox.drainUpdates().size());
         assertEquals("", document.getText());
         assertEquals("", new Markdown().getText());
+    }
+
+    /**
+     * The message mode and quote color are per-widget, independent of document text.
+     */
+    @Test public void serializesOptInPresentation() {
+        final StringModel text = new StringModel("__Text__");
+        final Markdown document = new Markdown(text);
+        final Markdown message = new Markdown(text);
+        assertEquals(Markdown.Mode.DOCUMENT, message.getMode());
+        final var sandbox = WidgetSandbox.open(message);
+        sandbox.clearUpdates();
+
+        message.setMode(Markdown.Mode.SHORT_MESSAGE);
+        message.setQuoteColor(new Color(11, 22, 33));
+        final var updates = WidgetSandbox.findUpdates(sandbox.drainUpdates(),
+            "set markdown presentation", message);
+        assertEquals(2, updates.size());
+        final var finalUpdate = updates.getLast();
+        assertTrue(finalUpdate.get("shortMessage").booleanValue());
+        assertEquals(11, finalUpdate.get("quoteColor").objectValueOrThrow()
+            .get("r").intValue());
+        assertEquals(Markdown.Mode.DOCUMENT, document.getMode());
+        assertEquals("__Text__", message.getText());
+
+        message.setQuoteColor(null);
+        message.setMode(Markdown.Mode.DOCUMENT);
+        final var reset = sandbox.drainUpdates().getLast();
+        assertEquals(false, reset.get("shortMessage").booleanValue());
+        assertEquals(false, reset.containsKey("quoteColor"));
     }
 
     /**

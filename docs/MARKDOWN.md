@@ -56,6 +56,33 @@ HTML is always literal text, including inside code. The renderer creates DOM nod
 injecting HTML. Links with unsupported schemes, such as `javascript:` or `data:`, are displayed
 as literal Markdown. Images are not loaded.
 
+## Short messages (opt-in)
+
+The default `Markdown.Mode.DOCUMENT` retains the document rules above. For
+post-like text, select short-message rules on the individual view:
+
+```java
+Markdown message = new Markdown(source);
+message.setMode(Markdown.Mode.SHORT_MESSAGE);
+message.setQuoteColor(new Color(0, 127, 0));
+root.add(message);
+```
+
+In this mode a single newline becomes a line break, and `__text__` underlines
+rather than making text bold. Use `**text**` for bold, `*text*` for italics, and
+`~~text~~` for strikethrough. Use `||spoiler||` for an initially hidden spoiler;
+its button toggles by click, tap, Enter, or Space. Match the markers without an
+adjacent space. Unmatched or escaped markers and markers inside code stay literal.
+Spoilers may contain emphasis or safe links, but a link's own caption does not
+create a spoiler button.
+
+Only one leading `>` marks a quotation. `>>123` remains literal text; interpreting
+it as a reference is up to the application. The quote color applies to both text
+and the rule. Passing `null` restores the inherited color. Changing the color
+does not close open spoilers, but replacing the source model or changing the
+source text resets all spoilers. Spoilers hide content visually; they do not
+protect sensitive information from the browser or its developer tools.
+
 ## Examples
 
 `AllWidgets` includes a short delivery-terms sample. For the complete demonstration:
@@ -64,6 +91,6 @@ as literal Markdown. Images are not loaded.
 ./run.sh com.kniazkov.widgets.example.MarkdownExample
 ```
 
-Open `http://localhost:8000`. The example covers the supported syntax, shares a string model
-with a live source editor, and provides font size, font face and reset buttons. Its sample
-policy is demonstration content, not a legal document.
+Open `http://localhost:8000`. The example shows both modes with live source
+editors and lets you replace the short-message model. The sample policy is
+demonstration content, not a legal document.

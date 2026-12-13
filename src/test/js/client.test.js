@@ -33,6 +33,7 @@ const handlerNames = [
     "setDisabledFlag",
     "setHiddenFlag",
     "setText",
+    "setMarkdownPresentation",
     "setPlaceholder",
     "setPlaceholderColor",
     "setInputMode",

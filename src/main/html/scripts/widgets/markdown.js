@@ -6,13 +6,48 @@
 function createMarkdown() {
     const widget = document.createElement("div");
     widget.className = "widgets-markdown";
-    widget.setText = text => {
+    let source = "";
+    let shortMessage = false;
+    const render = () => {
         const fragment = document.createDocumentFragment();
-        markdownBlocks(fragment, text.replace(/\r\n?/g, "\n").split("\n"));
+        markdownBlocks(fragment, source.replace(/\r\n?/g, "\n").split("\n"), shortMessage);
         widget.replaceChildren(fragment);
+    };
+    widget.setText = text => {
+        source = text;
+        // Even identical source from a new model must start with hidden spoilers.
+        render();
         return true;
     };
+    widget._setMarkdownPresentation = (nextMode, quoteColor) => {
+        if (quoteColor)
+            widget.style.setProperty("--markdown-quote-color", composeColor(quoteColor));
+        else widget.style.removeProperty("--markdown-quote-color");
+        if (nextMode !== shortMessage) {
+            shortMessage = nextMode;
+            widget.classList.toggle("widgets-markdown-short", shortMessage);
+            render();
+        }
+    };
     return widget;
+}
+
+function setMarkdownPresentation(data) {
+    const widget = widgets[data.widget];
+    const color = data.quoteColor;
+    if (!widget?._setMarkdownPresentation || typeof data.shortMessage !== "boolean") return false;
+    if (
+        Object.hasOwn(data, "quoteColor") &&
+        (!color ||
+            !["r", "g", "b"].every(
+                key => Number.isInteger(color[key]) && color[key] >= 0 && color[key] <= 255
+            ) ||
+            (Object.hasOwn(color, "a") &&
+                !(typeof color.a === "number" && color.a >= 0 && color.a <= 1)))
+    )
+        return false;
+    widget._setMarkdownPresentation(data.shortMessage, color);
+    return true;
 }
 
 // Only explicit safe schemes and relative references may become active links.
@@ -40,7 +75,7 @@ function markdownClosingDelimiter(text, delimiter, start) {
         while (text[end] === delimiter[0]) end++;
         const count = end - i;
         if (
-            (count === delimiter.length || count === 3) &&
+            (count === delimiter.length || (count === 3 && delimiter !== "||")) &&
             count >= delimiter.length &&
             !/\s/.test(text[i - 1])
         ) {
@@ -51,14 +86,39 @@ function markdownClosingDelimiter(text, delimiter, start) {
     return -1;
 }
 
-function markdownInline(parent, text, depth = 0, links = true) {
+let markdownSpoilerSequence = 0;
+
+function markdownSpoiler(text, shortMessage, depth) {
+    const spoiler = document.createElement("span");
+    spoiler.className = "widgets-markdown-spoiler";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Spoiler";
+    button.setAttribute("aria-expanded", "false");
+    const content = document.createElement("span");
+    content.id = "widgets-markdown-spoiler-" + ++markdownSpoilerSequence;
+    content.hidden = true;
+    button.setAttribute("aria-controls", content.id);
+    markdownInline(content, text, shortMessage, depth);
+    button.addEventListener("click", () => {
+        content.hidden = !content.hidden;
+        button.setAttribute("aria-expanded", String(!content.hidden));
+    });
+    spoiler.append(button, content);
+    return spoiler;
+}
+
+function markdownInline(parent, text, shortMessage, depth = 0, links = true) {
     if (depth >= 32) {
         parent.append(document.createTextNode(text));
         return;
     }
     // Deliberately bounded subset: inline destinations have no spaces or parentheses.
-    const tokens =
+    const commonTokens =
         /(?: {2,}|\\)\n|\\[!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]|`+|!?\[([^\]\n]+)\]\(([^\s()]*)\)|(\*\*\*|___|\*\*|__|~~|\*|_)/g;
+    const tokens = shortMessage
+        ? new RegExp(commonTokens.source + String.raw`|\n|\|{2,}`, "g")
+        : commonTokens;
     let cursor = 0;
     let match;
     while ((match = tokens.exec(text))) {
@@ -86,7 +146,17 @@ function markdownInline(parent, text, depth = 0, links = true) {
             if (links && !token.startsWith("!") && markdownSafeLink(match[2])) {
                 node = document.createElement("a");
                 node.setAttribute("href", match[2]);
-                markdownInline(node, match[1], depth + 1, false);
+                markdownInline(node, match[1], shortMessage, depth + 1, false);
+            }
+        } else if (token.startsWith("|")) {
+            // A link label cannot contain another interactive control.
+            const close =
+                links && token === "||" && !/\s/.test(text[end] || " ")
+                    ? markdownClosingDelimiter(text, token, end)
+                    : -1;
+            if (close > end) {
+                node = markdownSpoiler(text.slice(end, close), shortMessage, depth + 1);
+                end = close + token.length;
             }
         } else {
             // Underscores inside words (account_name) remain literal.
@@ -96,14 +166,21 @@ function markdownInline(parent, text, depth = 0, links = true) {
                     ? markdownClosingDelimiter(text, token, end)
                     : -1;
             if (close > end && !/\s/.test(text[close - 1])) {
-                const tag = token === "~~" ? "del" : token.length === 1 ? "em" : "strong";
+                const tag =
+                    token === "~~"
+                        ? "del"
+                        : token.length === 1
+                          ? "em"
+                          : shortMessage && token.startsWith("__")
+                            ? "u"
+                            : "strong";
                 node = document.createElement(tag);
                 let content = node;
                 if (token.length === 3) {
                     content = document.createElement("em");
                     node.append(content);
                 }
-                markdownInline(content, text.slice(end, close), depth + 1, links);
+                markdownInline(content, text.slice(end, close), shortMessage, depth + 1, links);
                 end = close + token.length;
             }
         }
@@ -122,15 +199,20 @@ function markdownSeparator(line) {
     return /^ {0,3}(?:(?:\* *){3,}|(?:- *){3,}|(?:_ *){3,})$/.test(line);
 }
 
-function markdownBlockStart(line) {
+function markdownQuote(line, shortMessage) {
+    return (shortMessage ? /^ {0,3}>(?!>)/ : /^ {0,3}>/).test(line);
+}
+
+function markdownBlockStart(line, shortMessage) {
     return (
-        /^ {0,3}(?:#{1,6}(?:\s|$)|>|`{3,}|~{3,})/.test(line) ||
+        /^ {0,3}(?:#{1,6}(?:\s|$)|`{3,}|~{3,})/.test(line) ||
+        markdownQuote(line, shortMessage) ||
         markdownSeparator(line) ||
         markdownListItem(line)
     );
 }
 
-function markdownBlocks(parent, lines, depth = 0) {
+function markdownBlocks(parent, lines, shortMessage, depth = 0) {
     // Bound recursion for deeply nested, untrusted documents.
     if (depth >= 32) {
         const fallback = document.createElement("p");
@@ -161,18 +243,18 @@ function markdownBlocks(parent, lines, depth = 0) {
             node.append(code);
         } else if (heading) {
             node = document.createElement("h" + heading[1].length);
-            markdownInline(node, (heading[2] || "").replace(/\s+#+\s*$/, ""));
+            markdownInline(node, (heading[2] || "").replace(/\s+#+\s*$/, ""), shortMessage);
             index++;
         } else if (markdownSeparator(line)) {
             node = document.createElement("hr");
             index++;
-        } else if (/^ {0,3}>/.test(line)) {
+        } else if (markdownQuote(line, shortMessage)) {
             const body = [];
-            while (index < lines.length && /^ {0,3}>/.test(lines[index])) {
+            while (index < lines.length && markdownQuote(lines[index], shortMessage)) {
                 body.push(lines[index++].replace(/^ {0,3}> ?/, ""));
             }
             node = document.createElement("blockquote");
-            markdownBlocks(node, body, depth + 1);
+            markdownBlocks(node, body, shortMessage, depth + 1);
         } else if (item) {
             const ordered = /^\d/.test(item[2]);
             const indent = item[1].length;
@@ -198,7 +280,7 @@ function markdownBlocks(parent, lines, depth = 0) {
                     body.push(lines[index++].slice(contentIndent));
                 }
                 const child = document.createElement("li");
-                markdownBlocks(child, body, depth + 1);
+                markdownBlocks(child, body, shortMessage, depth + 1);
                 node.append(child);
             }
         } else {
@@ -207,12 +289,12 @@ function markdownBlocks(parent, lines, depth = 0) {
             while (
                 index < lines.length &&
                 lines[index].trim() &&
-                !markdownBlockStart(lines[index])
+                !markdownBlockStart(lines[index], shortMessage)
             ) {
                 body.push(lines[index++]);
             }
             node = document.createElement("p");
-            markdownInline(node, body.join("\n"));
+            markdownInline(node, body.join("\n"), shortMessage);
         }
         parent.append(node);
     }
