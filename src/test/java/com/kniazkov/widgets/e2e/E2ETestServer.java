@@ -346,6 +346,8 @@ public final class E2ETestServer {
             com.kniazkov.widgets.example.CountdownExample.createPage("/countdown"));
         application.addPage("tab-context", tabPage);
         application.addPage("tab-context-next", tabPage);
+        application.addPage("markdown-messages",
+            com.kniazkov.widgets.example.MarkdownExample.page());
         application.addPage("markdown", (root, context) -> {
             final StringModel source = new StringModel("# Terms\n\nRead **carefully**.");
             final Markdown document = new Markdown(source);

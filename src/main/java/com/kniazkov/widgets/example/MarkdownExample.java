@@ -7,10 +7,12 @@ import com.kniazkov.widgets.base.Application;
 import com.kniazkov.widgets.base.Options;
 import com.kniazkov.widgets.base.Page;
 import com.kniazkov.widgets.base.Server;
+import com.kniazkov.widgets.common.Color;
 import com.kniazkov.widgets.model.StringModel;
 import com.kniazkov.widgets.view.Button;
 import com.kniazkov.widgets.view.Markdown;
 import com.kniazkov.widgets.view.MarkdownStyle;
+import com.kniazkov.widgets.view.RootWidget;
 import com.kniazkov.widgets.view.Section;
 import com.kniazkov.widgets.view.TextArea;
 import com.kniazkov.widgets.view.TextWidget;
@@ -86,6 +88,24 @@ public final class MarkdownExample {
         """;
 
     /**
+     * A short message using the opt-in syntax.
+     */
+    private static final String MESSAGE = """
+        __Underlined__, **bold**, *italic*, and ~~struck text~~.
+        A single newline remains visible.
+
+        > This is a colored quotation.
+        >>123 stays text, not a quotation or link.
+
+        ||Hidden **detail**|| and a [safe link](/).
+
+        Inline code: `__literal__ ||literal||`.
+        ```text
+        > **unformatted** ||value||
+        ```
+        """;
+
+    /**
      * Prevents construction of this example entry point.
      */
     private MarkdownExample() {
@@ -97,15 +117,24 @@ public final class MarkdownExample {
      * @param args unused arguments
      */
     public static void main(final String[] args) {
-        final Page page = (root, context) -> {
+        Server.start(new Application(page()), new Options.Builder().build());
+    }
+
+    /**
+     * @return runnable example demonstrating both sets of Markdown rules
+     */
+    public static Page page() {
+        return (root, context) -> {
             final StringModel source = new StringModel(DOCUMENT);
             final MarkdownStyle style = Markdown.getDefaultStyle().derive();
             style.setFontFace(() -> "Georgia, serif");
             style.setFontSize("18px");
             style.setPadding(16);
             final Markdown document = new Markdown(style, source);
+            document.setAccessibleName("Document preview");
             final TextArea editor = new TextArea();
             editor.setTextModel(source);
+            editor.setAccessibleName("Document source");
             editor.setWidth(280);
             editor.setHeight(260);
             final Button smaller = new Button("16px");
@@ -116,11 +145,49 @@ public final class MarkdownExample {
             larger.onClick(event -> style.setFontSize("22px"));
             font.onClick(event -> style.setFontFace(() -> "Arial, sans-serif"));
             reset.onClick(event -> source.setData(DOCUMENT));
-            root.add(new Section(new TextWidget("Edit Markdown source:")));
+            root.add(new Section(new TextWidget("Document mode")));
             root.add(new Section(editor));
             root.add(new Section(smaller, larger, font, reset));
             root.add(document);
+            addShortMessage(root);
         };
-        Server.start(new Application(page), new Options.Builder().build());
+    }
+
+    /**
+     * Adds a live short-message preview and visible model-replacement controls.
+     *
+     * @param root example page
+     */
+    private static void addShortMessage(final RootWidget root) {
+        final StringModel source = new StringModel(MESSAGE);
+        final Markdown message = new Markdown(source);
+        message.setAccessibleName("Short message preview");
+        message.setMode(Markdown.Mode.SHORT_MESSAGE);
+        message.setQuoteColor(Color.GREEN);
+        final TextArea editor = new TextArea();
+        editor.setTextModel(source);
+        editor.setAccessibleName("Short message source");
+        editor.setWidth(280);
+        editor.setHeight(120);
+        final Button newModel = new Button("Replace short message");
+        newModel.onClick(event -> replaceMessage(editor, message, "||Fresh answer||"));
+        final Button sameText = new Button("Replace model with identical text");
+        sameText.onClick(event -> replaceMessage(editor, message, message.getText()));
+        root.add(new Section(new TextWidget("Short message mode")));
+        root.add(new Section(editor));
+        root.add(new Section(newModel, sameText));
+        root.add(message);
+    }
+
+    /**
+     * @param editor source editor
+     * @param message preview
+     * @param text replacement source
+     */
+    private static void replaceMessage(final TextArea editor, final Markdown message,
+            final String text) {
+        final StringModel incoming = new StringModel(text);
+        editor.setTextModel(incoming);
+        message.setTextModel(incoming);
     }
 }

@@ -29,3 +29,70 @@ for (const width of [320, 1280]) {
         await expect(document).toBeEmpty();
     });
 }
+
+const message = page => page.locator('[aria-label="Short message preview"]');
+
+test("short-message Markdown preserves line breaks and only quotes a single marker", async ({
+    page
+}) => {
+    await page.goto("/markdown-messages");
+    const preview = message(page);
+    await expect(
+        page.locator('[aria-label="Document preview"] strong').filter({ hasText: "price" })
+    ).toBeVisible();
+    await expect(preview.locator("u")).toHaveText("Underlined");
+    await expect(preview.locator("br")).toHaveCount(1);
+    await expect(preview.locator("blockquote")).toHaveCSS("color", "rgb(0, 127, 0)");
+    await expect(preview.getByText(">>123 stays text, not a quotation or link.")).toBeVisible();
+    await expect(preview.locator("blockquote")).toHaveCount(1);
+    await expect(preview.locator("a")).toHaveCount(1);
+    await expect(preview.locator("pre code")).toHaveText("> **unformatted** ||value||");
+    await expect(preview.locator("pre code")).toHaveCSS("font-family", "monospace");
+});
+
+test("spoilers toggle with mouse and keyboard and reset after replacing either model", async ({
+    page
+}) => {
+    await page.goto("/markdown-messages");
+    const preview = message(page);
+    const spoiler = preview.getByRole("button", { name: "Spoiler" });
+    const detail = preview.getByText("Hidden detail", { exact: true });
+    await expect(spoiler).toHaveAttribute("aria-expanded", "false");
+    await expect(detail).toBeHidden();
+    await spoiler.click();
+    await expect(spoiler).toHaveAttribute("aria-expanded", "true");
+    await expect(detail).toBeVisible();
+    await spoiler.press("Enter");
+    await expect(detail).toBeHidden();
+    await spoiler.press("Space");
+    await expect(detail).toBeVisible();
+    await page.getByRole("button", { name: "Replace model with identical text" }).click();
+    await expect(spoiler).toHaveAttribute("aria-expanded", "false");
+    await expect(detail).toBeHidden();
+    await spoiler.click();
+    await expect(detail).toBeVisible();
+    await page.getByRole("button", { name: "Replace short message" }).click();
+    await expect(detail).toHaveCount(0);
+    const fresh = preview.getByText("Fresh answer");
+    await expect(fresh).toBeHidden();
+    await spoiler.click();
+    await expect(fresh).toBeVisible();
+});
+
+test.describe("short-message spoilers on a touch viewport", () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 800 } });
+
+    test("the same disclosure opens and closes with taps", async ({ page }) => {
+        await page.goto("/markdown-messages");
+        const preview = message(page);
+        const spoiler = preview.getByRole("button", { name: "Spoiler" });
+        const detail = preview.getByText("Hidden detail", { exact: true });
+        await expect(detail).toBeHidden();
+        await spoiler.tap();
+        await expect(spoiler).toHaveAttribute("aria-expanded", "true");
+        await expect(detail).toBeVisible();
+        await spoiler.tap();
+        await expect(spoiler).toHaveAttribute("aria-expanded", "false");
+        await expect(detail).toBeHidden();
+    });
+});
