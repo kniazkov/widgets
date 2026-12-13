@@ -361,9 +361,15 @@ function sendEventToServer(widget, type, data) {
     if (clientDisposed || clientFailed) {
         return;
     }
-    if (["click", "keyboard", "submit"].includes(type)) flushTextInputs();
     const clientAction = widget._clientActions[type];
-    if (clientAction) performLocalAction(widget, type, clientAction);
+    if (type === "click" && clientAction?.action === "edit selection") {
+        performLocalAction(widget, type, clientAction);
+        // Flush the formatted result, not the pre-format draft, before a business click.
+        if (widget._events[type]) flushTextInputs();
+    } else {
+        if (["click", "keyboard", "submit"].includes(type)) flushTextInputs();
+        if (clientAction) performLocalAction(widget, type, clientAction);
+    }
     if (widget._events[type] || ALWAYS_ALLOWED_EVENTS.includes(type)) {
         createEvent(widget, type, data);
         sendSynchronizeRequest();

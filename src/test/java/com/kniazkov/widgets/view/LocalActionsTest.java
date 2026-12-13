@@ -3,6 +3,7 @@
  */
 package com.kniazkov.widgets.view;
 
+import com.kniazkov.widgets.client.EditSelection;
 import com.kniazkov.widgets.client.Focus;
 import com.kniazkov.widgets.client.ScrollIntoView;
 import com.kniazkov.widgets.client.SelectText;
@@ -31,6 +32,40 @@ public final class LocalActionsTest {
         assertThrows(IllegalArgumentException.class, () -> new SelectText(target, -1, 0));
         assertThrows(IllegalArgumentException.class, () -> new SelectText(target, 2, 1));
         assertThrows(IllegalArgumentException.class, () -> new SelectText(target, 0, 65537));
+    }
+
+    /**
+     * Encodes insertion, wrapping and line prefixes without server-side offsets.
+     */
+    @Test
+    public void serializesEditsOfTheBrowserSelection() {
+        final TextArea editor = new TextArea();
+        final var insert = EditSelection.insert(editor, "текст🙂", true).toJsonObject();
+        assertEquals("edit selection", insert.get("action").stringValue());
+        assertEquals(editor.getId().toString(), insert.get("target").stringValue());
+        assertEquals("insert", insert.get("operation").stringValue());
+        assertEquals("текст🙂", insert.get("text").stringValue());
+        assertEquals(true, insert.get("reveal").booleanValue());
+        final var wrap = EditSelection.wrap(editor, "**", "**", false).toJsonObject();
+        assertEquals("wrap", wrap.get("operation").stringValue());
+        assertEquals("**", wrap.get("text").stringValue());
+        assertEquals("**", wrap.get("suffix").stringValue());
+        assertEquals(false, wrap.get("reveal").booleanValue());
+        final var prefix = EditSelection.prefixLines(editor, "> ", false).toJsonObject();
+        assertEquals("prefix lines", prefix.get("operation").stringValue());
+        assertEquals("> ", prefix.get("text").stringValue());
+        assertThrows(NullPointerException.class, () -> EditSelection.insert(editor, null, true));
+        assertThrows(NullPointerException.class,
+            () -> EditSelection.wrap(editor, "a", null, false));
+        assertThrows(IllegalArgumentException.class, () -> EditSelection.insert(editor, "", true));
+        assertThrows(IllegalArgumentException.class,
+            () -> EditSelection.wrap(editor, "", "", true));
+        assertThrows(IllegalArgumentException.class,
+            () -> EditSelection.prefixLines(editor, "a" + (char) 10, false));
+        assertThrows(IllegalArgumentException.class,
+            () -> EditSelection.insert(editor, "a".repeat(65537), false));
+        assertThrows(IllegalArgumentException.class,
+            () -> EditSelection.insert(editor, String.valueOf((char) 0xd800), false));
     }
 
     /**

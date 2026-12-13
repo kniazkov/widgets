@@ -181,3 +181,148 @@ test.each(["input field", "suggestion field"])(
         expect(h.events.map(e => e.type)).toEqual(["text input", "keyboard"]);
     }
 );
+
+function editAction(h, operation, text, extra = {}) {
+    return h.setClientEventAction({
+        widget: "#2",
+        event: "click",
+        clientAction: {
+            action: "edit selection",
+            target: "#1",
+            operation,
+            text,
+            reveal: false,
+            ...extra
+        }
+    });
+}
+
+test("insertion uses the live draft and a business click flushes only the final edit", () => {
+    const h = harness();
+    h.editor.focus();
+    h.setInputDebounce({ widget: "#1", milliseconds: 200 });
+    input(h, "т🙂ст");
+    h.editor.setSelectionRange(3, 3);
+    expect(editAction(h, "insert", "е")).toBe(true);
+    const press = new dom.window.MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    expect(h.button.dispatchEvent(press)).toBe(false);
+    h.sendEventToServer(h.button, "click", {});
+    h.tick();
+    expect(h.events.map(e => e.type)).toEqual(["text input", "click"]);
+    expect(h.events[0].data.text).toBe("т🙂ест");
+    expect(h.editor.selectionStart).toBe(4);
+    expect(h.editor.selectionEnd).toBe(4);
+});
+
+test("a keyboard toolbar focus transition preserves an unflushed edit and wraps the caret", () => {
+    const h = harness("text area");
+    h.button._events.click = false;
+    h.editor.focus();
+    h.setInputDebounce({ widget: "#1", milliseconds: 200 });
+    input(h, "К🙂");
+    h.editor.setSelectionRange(1, 1);
+    let scrolled = false;
+    h.editor.scrollIntoView = () => {
+        scrolled = true;
+    };
+    expect(editAction(h, "wrap", "[", { suffix: "]", reveal: true })).toBe(true);
+    h.button.focus();
+    expect(h.events).toHaveLength(0);
+    h.sendEventToServer(h.button, "click", {});
+    expect(h.editor.value).toBe("К[]🙂");
+    expect([h.editor.selectionStart, h.editor.selectionEnd]).toEqual([2, 2]);
+    expect(scrolled).toBe(true);
+    expect(dom.window.document.activeElement).toBe(h.editor);
+    h.tick();
+    expect(h.events.map(e => e.data.text)).toEqual(["К[]🙂"]);
+});
+
+test("line prefixes exclude an untouched following line and retain the selected content", () => {
+    const h = harness("text area");
+    h.button._events.click = false;
+    h.editor.value = "A🙂\nБ\nC";
+    h.editor.setSelectionRange(1, 6, "backward");
+    expect(editAction(h, "prefix lines", "> ")).toBe(true);
+    h.sendEventToServer(h.button, "click", {});
+    expect(h.editor.value).toBe("> A🙂\n> Б\nC");
+    expect([h.editor.selectionStart, h.editor.selectionEnd]).toEqual([3, 10]);
+    expect(h.editor.selectionDirection).toBe("backward");
+    expect(h.events.map(e => e.data.text)).toEqual(["> A🙂\n> Б\nC"]);
+});
+
+test("a stale acknowledgement cannot restore pre-format text before immediate submit", () => {
+    const h = harness();
+    h.editor.focus();
+    input(h, "old");
+    h.setInputDebounce({ widget: "#1", milliseconds: 200 });
+    input(h, "новое");
+    h.editor.setSelectionRange(0, 5);
+    h.button._events.click = false;
+    expect(editAction(h, "wrap", "*", { suffix: "*" })).toBe(true);
+    h.sendEventToServer(h.button, "click", {});
+    h.ack(1, "OLD");
+    expect(h.editor.value).toBe("*новое*");
+    h.button._events.submit = true;
+    h.sendEventToServer(h.button, "submit", {});
+    h.tick();
+    expect(h.events.map(e => e.type)).toEqual(["text input", "submit"]);
+    expect(h.events[0].data.text).toBe("*новое*");
+    h.editor.blur();
+    h.ack(2, "*новое*");
+    expect(h.editor.value).toBe("*новое*");
+});
+
+test("unsafe targets, composition, invalid ranges and over-limit edits leave selection and draft", () => {
+    const h = harness();
+    h.button._events.click = false;
+    h.editor.value = "🙂а";
+    h.editor.setSelectionRange(1, 1);
+    expect(editAction(h, "insert", "x")).toBe(true);
+    h.sendEventToServer(h.button, "click", {});
+    expect(h.editor.selectionStart).toBe(1);
+    h.editor.setSelectionRange(2, 2);
+    h.editor.maxLength = 3;
+    h.sendEventToServer(h.button, "click", {});
+    h.editor.removeAttribute("maxlength");
+    h.editor.readOnly = true;
+    h.sendEventToServer(h.button, "click", {});
+    h.editor.readOnly = false;
+    h.editor.disabled = true;
+    h.sendEventToServer(h.button, "click", {});
+    h.editor.disabled = false;
+    composition(h, "compositionstart");
+    h.sendEventToServer(h.button, "click", {});
+    expect(h.events).toHaveLength(0);
+    // Clear only the test IME flag: composing text is covered by the separate lifecycle tests.
+    h.editor._composingText = false;
+    h.editor.parentElement.setAttribute("inert", "");
+    h.sendEventToServer(h.button, "click", {});
+    h.editor.parentElement.removeAttribute("inert");
+    h.editor.remove();
+    h.sendEventToServer(h.button, "click", {});
+    expect(h.editor.value).toBe("🙂а");
+    expect(h.events).toHaveLength(0);
+});
+
+test("edit action validates each operation and refuses a newline in a single-line input", () => {
+    const h = harness();
+    h.button._events.click = false;
+    for (const [operation, text, extra] of [
+        ["unknown", "x", {}],
+        ["insert", "", {}],
+        ["insert", "x", { suffix: "y" }],
+        ["insert", "x", { reveal: "yes" }],
+        ["insert", "\ud800", {}],
+        ["insert", "x".repeat(65537), {}],
+        ["wrap", "x", {}],
+        ["wrap", "", { suffix: "" }],
+        ["prefix lines", "x\ny", {}],
+        ["prefix lines", "", {}]
+    ])
+        expect(editAction(h, operation, text, extra)).toBe(false);
+    h.editor.value = "still here";
+    expect(editAction(h, "insert", "two\nlines")).toBe(true);
+    h.sendEventToServer(h.button, "click", {});
+    expect(h.editor.value).toBe("still here");
+    expect(h.events).toHaveLength(0);
+});

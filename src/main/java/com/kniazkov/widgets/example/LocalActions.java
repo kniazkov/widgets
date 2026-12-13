@@ -7,15 +7,21 @@ import com.kniazkov.widgets.base.Application;
 import com.kniazkov.widgets.base.Options;
 import com.kniazkov.widgets.base.Page;
 import com.kniazkov.widgets.base.Server;
+import com.kniazkov.widgets.client.EditSelection;
 import com.kniazkov.widgets.client.Focus;
 import com.kniazkov.widgets.client.OpenPageInNewTab;
 import com.kniazkov.widgets.client.ScrollIntoView;
 import com.kniazkov.widgets.client.SelectText;
 import com.kniazkov.widgets.view.Button;
+import com.kniazkov.widgets.view.Form;
+import com.kniazkov.widgets.view.FormField;
 import com.kniazkov.widgets.view.InputField;
+import com.kniazkov.widgets.view.RootWidget;
 import com.kniazkov.widgets.view.Section;
+import com.kniazkov.widgets.view.TextArea;
 import com.kniazkov.widgets.view.TextWidget;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -58,7 +64,42 @@ public final class LocalActions {
             root.add(new Section(editor));
             root.add(new Section(focus, select, scroll, open));
             root.add(new Section(status, result));
+            addFormattingForm(root);
         };
+    }
+
+    /**
+     * Demonstrates formatting unflushed text before normal form submission.
+     *
+     * @param root owning page
+     */
+    private static void addFormattingForm(final RootWidget root) {
+        final TextArea editor = new TextArea();
+        editor.setInputDebounce(1500);
+        final FormField field = new FormField("draft", "Formatting editor", editor);
+        field.setMaxLength(128);
+        final Button insert = new Button("Insert star");
+        insert.onClickOnClient(EditSelection.insert(editor, "★", true));
+        final Button wrap = new Button("Wrap in bold markers");
+        wrap.onClickOnClient(EditSelection.wrap(editor, "**", "**", true));
+        final Button quote = new Button("Quote selected lines");
+        quote.onClickOnClient(EditSelection.prefixLines(editor, "> ", true));
+        field.add(new Section(insert, wrap, quote));
+
+        final AtomicInteger edits = new AtomicInteger();
+        final TextWidget committed = new TextWidget("Committed formatting edits: 0");
+        editor.onTextInput(text -> {
+            committed.setText("Committed formatting edits: " + edits.incrementAndGet());
+        });
+        final TextWidget submitted = new TextWidget("No formatted draft submitted");
+        final Form form = new Form("Local formatting", "Submit formatted draft");
+        form.addField(field);
+        form.onSubmit(values -> {
+            submitted.setText("Submitted formatted: " + values.get("draft"));
+            return CompletableFuture.completedFuture(Form.Result.success());
+        });
+        root.add(form);
+        root.add(new Section(committed, submitted));
     }
 
     /**
