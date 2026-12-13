@@ -15,7 +15,9 @@ import com.kniazkov.widgets.client.SelectText;
 import com.kniazkov.widgets.view.Button;
 import com.kniazkov.widgets.view.Form;
 import com.kniazkov.widgets.view.FormField;
+import com.kniazkov.widgets.common.Color;
 import com.kniazkov.widgets.view.InputField;
+import com.kniazkov.widgets.view.Link;
 import com.kniazkov.widgets.view.RootWidget;
 import com.kniazkov.widgets.view.Section;
 import com.kniazkov.widgets.view.TextArea;
@@ -65,6 +67,9 @@ public final class LocalActions {
             root.add(new Section(focus, select, scroll, open));
             root.add(new Section(status, result));
             addFormattingForm(root);
+            root.add(new Section(new Link("Open first page target", "/page-scroll?target=first")));
+            root.add(new Section(new Link("Open second page target",
+                "/page-scroll?target=second")));
         };
     }
 
@@ -103,12 +108,52 @@ public final class LocalActions {
     }
 
     /**
+     * @return a long page demonstrating an initial anchor and later Java scroll requests
+     */
+    public static Page scrollPage() {
+        return (root, context) -> {
+            final TextWidget first = new TextWidget("First page target");
+            final TextWidget second = new TextWidget("Second page target");
+            final Button scroll = new Button("Highlight second target");
+            scroll.onClick(event -> root.scrollIntoView(second, true));
+            final Button local = new Button("Scroll to second locally");
+            local.onClickOnClient(new ScrollIntoView(second));
+            root.add(new Section(new Link("Back to local actions", "/local-actions"), scroll,
+                local));
+            addScrollRows(root);
+            root.add(new Section(first));
+            if ("first".equals(context.parameters.get("target"))) {
+                root.scrollIntoView(first, true);
+            }
+            addScrollRows(root);
+            final Button recolor = new Button("Change second target color");
+            recolor.onClick(event -> second.setColor(new Color(110, 42, 154)));
+            root.add(new Section(second, recolor));
+            if ("second".equals(context.parameters.get("target"))) {
+                root.scrollIntoView(second, true);
+            }
+            addScrollRows(root);
+        };
+    }
+
+    /**
+     * Provides enough ordinary content to exercise multiple snapshot batches.
+     * @param root owning page
+     */
+    private static void addScrollRows(final RootWidget root) {
+        for (int index = 0; index < 80; index++) {
+            root.add(new Section(new TextWidget("Example message " + (index + 1))));
+        }
+    }
+
+    /**
      * Starts the standalone integration example.
      * @param args unused arguments
      */
     public static void main(final String[] args) {
         final Application application = new Application(page());
         application.addPage("local-actions", page());
+        application.addPage("page-scroll", scrollPage());
         Server.start(application, new Options.Builder().build());
     }
 }

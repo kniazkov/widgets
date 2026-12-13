@@ -12,6 +12,51 @@ function clientBuildIdentity() {
 }
 
 const pageContext = typeof page === "undefined" ? null : page;
+let pendingPageScroll = null;
+let pageScrollHighlight = null;
+
+function queuePageScroll(update) {
+    if (!validUpdateWidgetId(update.widget) || typeof update.highlight !== "boolean") return false;
+    // A sequence is accepted only once, even if the enclosing batch is delivered again.
+    // Keep the latest request through split snapshots, but never queue it for a hidden page.
+    if (pageContext?.isActive()) pendingPageScroll = update;
+    return true;
+}
+
+function flushPageScroll(allowed) {
+    const request = pendingPageScroll;
+    pendingPageScroll = null;
+    if (!request || !allowed || !pageContext.isActive()) return;
+    const target = widgets[request.widget];
+    if (
+        !target?.isConnected ||
+        !pageContext.root.contains(target) ||
+        target.closest("[hidden], [inert]") ||
+        !target.getClientRects().length
+    )
+        return;
+    pageContext.beforeScroll();
+    target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    pageScrollHighlight?.cancel();
+    // The animation affects presentation only and never writes a stale style back to the model.
+    if (!request.highlight || !target.animate) {
+        pageScrollHighlight = null;
+        return;
+    }
+    const outline = { outline: "3px solid #2f81f7", outlineOffset: "-3px" };
+    const animation = target.animate([outline, outline], { duration: 1000 });
+    pageScrollHighlight = animation;
+    animation.onfinish = () => {
+        if (pageScrollHighlight === animation) pageScrollHighlight = null;
+    };
+}
+
+function cancelPageScroll() {
+    pendingPageScroll = null;
+    pageScrollHighlight?.cancel();
+    pageScrollHighlight = null;
+}
+
 const tabContext = pageContext?.tab || { id: null };
 let clientDisposed = false;
 let clientId = null;
@@ -41,6 +86,7 @@ function resumeOnline() {
 window.addEventListener("online", resumeOnline);
 
 function stopClientRecovery() {
+    cancelPageScroll();
     disposeBeep();
     pushChannel?.dispose();
     pushChannel = null;

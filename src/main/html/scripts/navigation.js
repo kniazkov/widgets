@@ -95,8 +95,13 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
         }
         active = null;
         if (current) {
-            activate(current.state, current.url);
+            rebuild(current);
         }
+    }
+
+    function rebuild(entry) {
+        // A new server instance for an existing history entry is not a new navigation.
+        activate(entry.state, entry.url, undefined, entry.shown || entry.restoringHistory);
     }
 
     function restoreScroll(entry) {
@@ -130,6 +135,7 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
             return;
         }
         entry.waiting = false;
+        entry.shown = true;
         showMetadata(entry);
         entry.error?.remove();
         if (initial) {
@@ -145,12 +151,13 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
         entry.restoring = true;
         entry.scrollDeadline = Date.now() + 2000;
         restoreScroll(entry);
-        window.requestAnimationFrame(() => {
+        entry.scrollFrame = window.requestAnimationFrame(() => {
+            entry.scrollFrame = null;
             restoreScroll(entry);
         });
     }
 
-    function activate(state, url, initialData) {
+    function activate(state, url, initialData, restoringHistory = false) {
         saveScroll();
         if (initial && url !== initialUrl) {
             initial.remove();
@@ -160,6 +167,8 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
         if (active) {
             active.hiddenAt = Date.now();
             active.hiddenOrder = ++accessOrder;
+            window.cancelAnimationFrame(active.scrollFrame);
+            active.runtime.cancelPageScroll();
             active.root.remove();
             active.runtime.refreshCountdowns?.();
             active.runtime.refreshModalStack?.();
@@ -175,7 +184,8 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
                 root: document.createElement("div"),
                 hiddenAt: 0,
                 waiting: true,
-                restoring: true
+                restoring: true,
+                restoringHistory
             };
             entry.root.className = "widgets-page";
             entry.root.addEventListener(
@@ -205,12 +215,21 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
                     }
                 },
                 recovered: () => entry.error?.remove(),
-                ready: () => show(entry),
+                ready: () => {
+                    const allowScroll = !entry.waiting || !entry.restoringHistory;
+                    show(entry);
+                    return allowScroll;
+                },
+                beforeScroll: () => {
+                    // Explicit scroll wins over both the next animation frame and late media.
+                    window.cancelAnimationFrame(entry.scrollFrame);
+                    entry.restoring = false;
+                },
                 expire: () => {
                     dispose(entry);
                     if (active === entry) {
                         active = null;
-                        activate(entry.state, entry.url);
+                        rebuild(entry);
                     }
                 },
                 clearCache: () => {
@@ -219,7 +238,7 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
                         const current = active;
                         dispose(current);
                         active = null;
-                        activate(current.state, current.url);
+                        rebuild(current);
                     }
                 },
                 navigate: (href, replace = false) => {
@@ -236,6 +255,7 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
             active = entry;
             entry.waiting = true;
             entry.restoring = true;
+            entry.restoringHistory = true;
             // Verify the retained server instance before exposing its DOM again.
             entry.runtime.mainCycle(true);
         }
@@ -267,7 +287,7 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
             window.location.reload();
             return;
         }
-        activate(state, window.location.href);
+        activate(state, window.location.href, undefined, true);
     });
     window.addEventListener("scroll", saveScroll, { passive: true });
     for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
@@ -310,7 +330,7 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
                 const entry = active;
                 dispose(entry);
                 active = null;
-                activate(entry.state, entry.url);
+                rebuild(entry);
             }
         }
     });

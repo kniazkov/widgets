@@ -233,6 +233,7 @@ const actionHandlers = {
     reset: reset,
     "clear page cache": clearPageCache,
     "go to page": goToPage,
+    "scroll page to widget": queuePageScroll,
     "open page in new tab": openPageInNewTab,
     "download file": downloadFile,
     subscribe: subscribeToEvent,

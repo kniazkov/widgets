@@ -30,6 +30,16 @@ Committed text flushes before blur and business commands. Intermediate IME input
 compositionend and the duplicate final input submit once. Deferred normalization cannot replace
 newer unacknowledged input or move its caret. Disposal cancels scheduled input.
 
+For a one-time scroll from Java, first attach the target to the page and then call
+`root.scrollIntoView(target)` or `root.scrollIntoView(target, true)` for a brief outline.
+For a link from another page, pass the destination ID in the URL; its page builder resolves
+the ID, attaches the target, and calls this method. The browser waits for the final update
+batch and page mount. Only the latest command in the batch is used; an unavailable target
+is ignored. Back and Forward restore the entry's scroll position rather than replaying the
+initial command. The highlight changes no style or color model. A detached or foreign target
+is rejected on the server; a target removed before browser delivery does nothing. The local
+`ScrollIntoView` click action continues to run immediately without a round trip.
+
 Run `com.kniazkov.widgets.example.LocalActions` for the integration example. Existing widgets
 are reused without visual changes. Browser tests exercise composition event sequences; actual
 OS IME/virtual keyboard behavior still requires manual verification on the target platform.
