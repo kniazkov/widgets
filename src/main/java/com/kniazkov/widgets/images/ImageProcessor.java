@@ -197,6 +197,37 @@ public final class ImageProcessor {
     }
 
     /**
+     * Resizes a GIF sequence to the largest bounded dimensions. With fallback enabled, a valid
+     * source whose animation exceeds the byte limit returns an independently bounded first
+     * frame in PNG or JPEG.
+     *
+     * @param data encoded GIF
+     * @param decodeLimits input and cumulative decoding policy
+     * @param outputLimits independent width, height and byte ceilings
+     * @param fallbackToFirstFrame whether a still image can replace an oversized animation
+     * @return encoded animation or still, distinguished by its actual content type
+     * @throws ImageSizeLimitException if no permitted output fits the byte limit
+     * @throws IOException if the input is invalid, an input limit is reached, or encoding fails
+     */
+    public static ProcessedImage processGif(final byte[] data, final GifDecodeLimits decodeLimits,
+            final ImageOutputLimits outputLimits, final boolean fallbackToFirstFrame)
+            throws IOException {
+        return GifSequenceEncoder.process(data, decodeLimits,
+            Objects.requireNonNull(outputLimits, "outputLimits"), fallbackToFirstFrame);
+    }
+
+    /**
+     * @param width original width
+     * @param height original height
+     * @param limits target dimensions and bytes
+     * @return common aspect-preserving scale with no enlargement
+     */
+    static double fitScale(final int width, final int height, final ImageOutputLimits limits) {
+        return Math.min(1.0, Math.min(
+            (double) limits.maxWidth() / width, (double) limits.maxHeight() / height));
+    }
+
+    /**
      * Tries the largest bounded raster first and scales from the original on every attempt.
      *
      * @param source source image
@@ -215,10 +246,7 @@ public final class ImageProcessor {
         }
         final ImageWriter writer = writers.next();
         try {
-            double scale = Math.min(1.0, Math.min(
-                (double) limits.maxWidth() / source.getWidth(),
-                (double) limits.maxHeight() / source.getHeight()
-            ));
+            double scale = fitScale(source.getWidth(), source.getHeight(), limits);
             int previousWidth = 0;
             int previousHeight = 0;
             for (int attempt = 0; attempt <= MAX_SIZES; attempt++) {
@@ -258,7 +286,7 @@ public final class ImageProcessor {
      * @param png whether to preserve the alpha channel
      * @return scaled and normalized raster
      */
-    private static BufferedImage scaleForEncoder(final BufferedImage source, final int width,
+    static BufferedImage scaleForEncoder(final BufferedImage source, final int width,
             final int height, final boolean png) {
         final int type = png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
         if (source.getWidth() == width && source.getHeight() == height
@@ -306,7 +334,7 @@ public final class ImageProcessor {
                         return bytes.toByteArray();
                     }
                 } catch (final IOException failure) {
-                    if (!output.exceeded) {
+                    if (!output.exceeded()) {
                         throw failure;
                     }
                 } finally {
@@ -320,7 +348,7 @@ public final class ImageProcessor {
     /**
      * Stops an oversized attempt before the seekable encoding buffer grows beyond the cap.
      */
-    private static final class BoundedImageOutput extends MemoryCacheImageOutputStream {
+    static final class BoundedImageOutput extends MemoryCacheImageOutputStream {
         /**
          * Maximum end position for writes by this encoder attempt.
          */
@@ -351,6 +379,13 @@ public final class ImageProcessor {
                 throws IOException {
             checkBudget(length);
             super.write(data, offset, length);
+        }
+
+        /**
+         * @return whether the encoder attempted to write beyond the byte cap
+         */
+        boolean exceeded() {
+            return this.exceeded;
         }
 
         /**

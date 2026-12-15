@@ -219,7 +219,7 @@ public class GifFrameReaderTest {
     /**
      * Minimal deterministic fixture builder independent of the production decoder and ImageIO.
      */
-    private static final class Fixture extends ByteArrayOutputStream {
+    static final class Fixture extends ByteArrayOutputStream {
         /**
          * @param width logical canvas width
          * @param height logical canvas height

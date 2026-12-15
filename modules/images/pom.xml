@@ -85,6 +85,7 @@
                                         <include>com/kniazkov/widgets/images/ImageProcessor.java</include>
                                         <include>com/kniazkov/widgets/images/ImageOutputLimits.java</include>
                                         <include>com/kniazkov/widgets/images/GifFrameReader.java</include>
+                                        <include>com/kniazkov/widgets/images/GifSequenceEncoder.java</include>
                                         <include>com/kniazkov/widgets/images/GifFrame.java</include>
                                         <include>com/kniazkov/widgets/images/GifDecodeLimits.java</include>
                                         <include>com/kniazkov/widgets/images/ProcessedImage.java</include>
