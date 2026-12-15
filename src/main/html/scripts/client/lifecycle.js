@@ -35,6 +35,7 @@ function flushPageScroll(allowed) {
         !target.getClientRects().length
     )
         return;
+    cancelPageTail();
     pageContext.beforeScroll();
     target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     pageScrollHighlight?.cancel();
@@ -52,6 +53,7 @@ function flushPageScroll(allowed) {
 }
 
 function cancelPageScroll() {
+    cancelPageTail();
     pendingPageScroll = null;
     pageScrollHighlight?.cancel();
     pageScrollHighlight = null;

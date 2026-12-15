@@ -31,4 +31,4 @@ Page page = (root, context) -> {
 
 Понадобятся JDK 21 и Maven 3.9. Добавь в POM зависимость `com.kniazkov:widgets-http:0.2.3`. В [быстром старте с Maven](docs/ru/quick-start.md) есть полный POM, Java-файл и команда запуска.
 
-[Звуковой сигнал](docs/ru/sound.md) · [Примеры](src/main/java/com/kniazkov/widgets/example) · [Лицензия MIT](LICENSE)
+[Звуковой сигнал](docs/ru/sound.md) · [Примеры](src/main/java/com/kniazkov/widgets/example) · [Лицензия MIT](LICENSE) · [Следование за концом растущей страницы](docs/PAGE_TAIL.ru.md)

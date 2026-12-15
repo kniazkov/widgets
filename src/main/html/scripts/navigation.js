@@ -201,6 +201,8 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
                 root: entry.root,
                 tab,
                 isActive: () => active === entry,
+                canFollowTail: () =>
+                    active === entry && entry.shown && !entry.waiting && !entry.restoring,
                 resetTab,
                 metadataChanged: () => showMetadata(entry),
                 publicDocument: value => {

@@ -68,6 +68,7 @@ function performLocalAction(source, event, action) {
     if (!availableLocalTarget(target)) return false;
     if (action.action === "edit selection") return editLocalSelection(target, action);
     if (action.action === "scroll to widget") {
+        if (typeof cancelPageTail === "function") cancelPageTail();
         target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     } else if (action.action === "focus widget") {
         target.focus({ preventScroll: true });

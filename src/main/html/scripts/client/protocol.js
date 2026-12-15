@@ -234,6 +234,7 @@ const actionHandlers = {
     "clear page cache": clearPageCache,
     "go to page": goToPage,
     "scroll page to widget": queuePageScroll,
+    "set page tail following": setPageTailFollowing,
     "open page in new tab": openPageInNewTab,
     "download file": downloadFile,
     subscribe: subscribeToEvent,
