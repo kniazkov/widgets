@@ -52,3 +52,31 @@ test("an overfull processor refuses the final chunk and recovers on the next sel
     await expect(page.getByText("Processed next.bin")).toBeVisible();
     await expect(page.getByRole("status")).toHaveCount(0);
 });
+
+test("the browser decodes both files from a HEIC upload", async ({ page }) => {
+    await page.goto("/static-image-output");
+    const button = page.getByRole("button", { name: "Choose a JPEG, PNG or HEIC image" });
+    const [picker] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
+    await picker.setFiles(
+        fileURLToPath(new URL("../resources/images/static-heic.heic", import.meta.url))
+    );
+    await expect(page.getByText("Both versions are ready.")).toBeVisible();
+    for (const [name, cap] of [
+        ["Main image", 1000000],
+        ["Thumbnail", 50000]
+    ]) {
+        const image = page.getByRole("img", { name });
+        await expect
+            .poll(() =>
+                image.evaluate(
+                    element => ({
+                        dimensions: [element.naturalWidth, element.naturalHeight],
+                        fits: atob(element.src.split(",")[1]).length <= cap,
+                        type: element.src.split(";")[0]
+                    }),
+                    cap
+                )
+            )
+            .toEqual({ dimensions: [64, 64], fits: true, type: "data:image/jpeg" });
+    }
+});

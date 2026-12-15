@@ -545,6 +545,8 @@ public final class E2ETestServer {
      */
     private static void addImageProcessingPage(final Application application) {
         final var limits = new ImageDecodeLimits(4096, 12, 144, 4096);
+        application.addPage("static-image-output",
+            com.kniazkov.widgets.example.StaticImageProcessingExample.page());
         application.addPage("bounded-image-processing", (root, context) -> {
             final FileLoader loader = new FileLoader("Choose image sample");
             final TextWidget status = new TextWidget("No image selected");
