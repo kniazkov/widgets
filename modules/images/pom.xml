@@ -83,6 +83,9 @@
                                     <includes>
                                         <include>com/kniazkov/widgets/images/ImageLoader.java</include>
                                         <include>com/kniazkov/widgets/images/ImageProcessor.java</include>
+                                        <include>com/kniazkov/widgets/images/ImageOutputLimits.java</include>
+                                        <include>com/kniazkov/widgets/images/ProcessedImage.java</include>
+                                        <include>com/kniazkov/widgets/images/ImageSizeLimitException.java</include>
                                         <include>com/kniazkov/widgets/images/ImageDecodeLimits.java</include>
                                         <include>com/kniazkov/widgets/images/ImageDimensions.java</include>
                                     </includes>

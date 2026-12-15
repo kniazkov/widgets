@@ -60,3 +60,35 @@ loader.onSelect(descriptor -> descriptor.onLoad(file -> {
 теста, обычный PNG 8×8 даёт «Decoded 8 x 8» после прогресса 100%. Страница
 `/bounded-processing-queue` в `UploadBoundaryServer` позволяет вручную
 заполнить очередь, увидеть объяснение и освободить первый обработчик.
+
+## Независимые пределы готового файла
+
+`ImageProcessor.decodeStatic` определяет JPEG, PNG и HEIC по содержимому,
+не по имени файла. Декодирование сохраняет политику `ImageDecodeLimits` и
+применяет EXIF-ориентацию JPEG до вычисления выходных размеров.
+
+```java
+final var raster = ImageProcessor.decodeStatic(bytes, ImageDecodeLimits.defaults());
+final var main = ImageProcessor.process(raster, new ImageOutputLimits(1024, 1024, 1000000));
+final var thumbnail = ImageProcessor.process(raster, new ImageOutputLimits(300, 300, 50000));
+```
+
+Размеры и лимит байтов каждой версии независимы. Изображение не увеличивается,
+пропорции сохраняются с округлением до целых пикселей. Растр с прозрачностью
+кодируется в PNG, непрозрачный растр в JPEG. Вариант
+`processStatic(bytes, decodeLimits, outputLimits)` сохраняет формат PNG даже
+для непрозрачного входного PNG. HEIC преобразуется в обычный браузерный формат.
+Результат сообщает фактические `width()`, `height()`, `contentType()`,
+`encodedSize()` и выдаёт копию файла через `data()`.
+
+Если проба выходит за лимит байтов, алгоритм ограниченно подбирает качество
+JPEG и повторяет кодирование меньших размеров. Прозрачный PNG не заменяется
+непрозрачным форматом. Если вариант не помещается, API возвращает проверяемую
+ошибку `ImageSizeLimitException`, а не увеличивает лимит. Метаданные исходника
+не переписываются в результат; политика ограничения памяти декодирования
+остаётся отдельной. Анимированный GIF не входит в эту обработку, а перегрузки
+`resizeToFit` остаются прежними.
+
+Запусти `./run.sh com.kniazkov.widgets.example.StaticImageProcessingExample 18488`
+и открой `http://localhost:18488`. После загрузки пример показывает реальные
+закодированные файлы и их параметры, не сохраняя исходные данные.
