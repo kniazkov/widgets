@@ -7,6 +7,7 @@ import com.kniazkov.widgets.controller.HandlesPointerEvents;
 import com.kniazkov.widgets.protocol.AppendChild;
 import com.kniazkov.widgets.protocol.InsertChild;
 import com.kniazkov.widgets.protocol.RemoveChild;
+import com.kniazkov.widgets.protocol.SetPageTailFollowing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -152,6 +153,21 @@ public class Panel extends BlockWidget<PanelStyle> implements BlockContainer,
             this.pushUpdate(new RemoveChild(widget.getId(), this.getId()));
             widget.detachFrom(this);
         }
+    }
+
+    /**
+     * Opts this panel into following the bottom of the page on append.
+     * The browser follows only if the reader was already near the page bottom
+     * before the append; the entire page is measured, including any form below
+     * this panel. Choose one growing list per page. The last enabled panel wins.
+     *
+     * @param enabled whether to follow appends to this panel
+     * @return this panel
+     */
+    public Panel setFollowPageTail(final boolean enabled) {
+        this.requireUsable();
+        this.pushUpdate(new SetPageTailFollowing(this.getId(), enabled));
+        return this;
     }
 
     @Override

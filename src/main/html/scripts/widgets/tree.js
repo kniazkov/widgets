@@ -149,7 +149,10 @@ function appendChildWidget(data) {
     const widget = widgets[data.widget];
     const container = widgets[data.container];
     if (!canAttachWidgets(widget, container)) return false;
-    placeWidget(widget, container._childHost || container);
+    const host = container._childHost || container;
+    if (widget.parentNode !== host && typeof beforePageTailAppend === "function")
+        beforePageTailAppend(container);
+    placeWidget(widget, host);
     container._layoutChild?.(widget);
     finishWidgetAttachment(widget);
     log("Widget " + data.widget + " is added as a child of widget " + data.container + ".");
@@ -167,6 +170,8 @@ function insertChildWidget(data) {
     );
     if (!Number.isInteger(index) || index < 0 || index > children.length) return false;
     const next = children[index];
+    if (!next && widget.parentNode !== host && typeof beforePageTailAppend === "function")
+        beforePageTailAppend(container);
     placeWidget(widget, host, next?._backdrop?.parentNode === host ? next._backdrop : next || null);
     container._layoutChild?.(widget);
     finishWidgetAttachment(widget);

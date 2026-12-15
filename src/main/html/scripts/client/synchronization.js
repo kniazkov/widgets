@@ -175,6 +175,7 @@ function sendSynchronizeRequest(callback) {
                 if (pageContext && !moreUpdates) {
                     const allowScroll = pageContext.ready();
                     flushPageScroll(allowScroll);
+                    flushPageTail(allowScroll);
                 }
             } catch (error) {
                 showClientError(error);

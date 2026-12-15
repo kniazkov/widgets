@@ -178,6 +178,8 @@ public final class E2ETestServer {
         application.addPage("polling-next", pollingPage);
         application.addPage("local-actions", com.kniazkov.widgets.example.LocalActions.page());
         application.addPage("page-scroll", com.kniazkov.widgets.example.LocalActions.scrollPage());
+        com.kniazkov.widgets.example.PageTailExample.install(application,
+            new com.kniazkov.widgets.db.persistence.NoPersistence());
         application.addPage("anchored-lifecycle", (root, context) -> {
             final Button anchor = new Button("Lifecycle actions");
             final TextWidget result = new TextWidget("No actions");

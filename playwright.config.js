@@ -34,6 +34,7 @@ export default defineConfig({
                 "keyboard-shortcuts.spec.js",
                 "local-actions-ime.spec.js",
                 "page-scroll.spec.js",
+                "page-tail.spec.js",
                 "markdown.spec.js",
                 "polling.spec.js",
                 "forms.spec.js",
