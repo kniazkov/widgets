@@ -66,17 +66,15 @@ test("the browser decodes both files from a HEIC upload", async ({ page }) => {
         ["Thumbnail", 50000]
     ]) {
         const image = page.getByRole("img", { name });
-        await expect
-            .poll(() =>
-                image.evaluate(
-                    element => ({
-                        dimensions: [element.naturalWidth, element.naturalHeight],
-                        fits: atob(element.src.split(",")[1]).length <= cap,
-                        type: element.src.split(";")[0]
-                    }),
-                    cap
-                )
-            )
-            .toEqual({ dimensions: [64, 64], fits: true, type: "data:image/jpeg" });
+        await expect(image).toBeVisible();
+        const result = await image.evaluate(async (element, byteLimit) => {
+            await element.decode();
+            return {
+                dimensions: [element.naturalWidth, element.naturalHeight],
+                fits: atob(element.src.split(",")[1]).length <= byteLimit,
+                type: element.src.split(";")[0]
+            };
+        }, cap);
+        expect(result).toEqual({ dimensions: [64, 64], fits: true, type: "data:image/jpeg" });
     }
 });
