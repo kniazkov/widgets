@@ -168,7 +168,8 @@ final class HttpHandler implements com.kniazkov.webserver.Handler {
                         result = new JsonObject();
                         break;
                     case "new instance":
-                        result = new CreateClient(this.application, access).process(parameters);
+                        result = new CreateClient(this.application, access,
+                            request.getRemoteAddress()).process(parameters);
                         break;
                     case "synchronize":
                         result = new Synchronize(this.application, access).process(parameters);

@@ -3,7 +3,9 @@
  */
 package com.kniazkov.widgets.base;
 
+import java.net.InetAddress;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -17,12 +19,36 @@ public class PageContext {
     /**
      * Public snapshot evaluated once for this interactive creation.
      */
-    java.util.Optional<PublicDocument> publicDocument = java.util.Optional.empty();
+    Optional<PublicDocument> publicDocument = Optional.empty();
+
+    /**
+     * Server-only transport address captured for this page creation.
+     */
+    private final Optional<InetAddress> remoteAddress;
 
     /**
      * Creates an empty page context.
      */
     public PageContext() {
+        this(Optional.empty());
+    }
+
+    /**
+     * @param remoteAddress immediate HTTP transport peer, if provided by the server
+     */
+    PageContext(final Optional<InetAddress> remoteAddress) {
+        this.remoteAddress = remoteAddress;
+    }
+
+    /**
+     * This is the direct peer of the HTTP request that created this page. Behind a reverse
+     * proxy it is normally the proxy, not the original visitor. Forwarding headers and
+     * browser parameters are not used; the address is not included in the Widgets protocol.
+     *
+     * @return the peer address, or empty for a context without an HTTP transport
+     */
+    public Optional<InetAddress> getRemoteAddress() {
+        return this.remoteAddress;
     }
 
     /**

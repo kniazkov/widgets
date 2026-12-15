@@ -6,6 +6,7 @@ package com.kniazkov.widgets.base;
 import com.kniazkov.json.Json;
 import com.kniazkov.json.JsonObject;
 import com.kniazkov.json.JsonParsingMode;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -24,7 +25,7 @@ final class ProtocolTestBrowser {
     /**
      * Transport.
      */
-    private final HttpClient http = HttpClient.newHttpClient();
+    private final HttpClient http;
     /**
      * Application endpoint.
      */
@@ -54,8 +55,22 @@ final class ProtocolTestBrowser {
      * @param port actual listening port
      */
     ProtocolTestBrowser(final int port) throws Exception {
+        this(port, null, "/");
+    }
+
+    /**
+     * @param port actual listening port
+     * @param source optional local source address
+     * @param directPage initially requested path and query
+     * @throws Exception if HTTP bootstrap fails
+     */
+    ProtocolTestBrowser(final int port, final InetAddress source, final String directPage)
+            throws Exception {
+        this.http = source == null ? HttpClient.newHttpClient()
+            : HttpClient.newBuilder().localAddress(source).build();
         this.uri = URI.create("http://localhost:" + port + "/");
-        this.bootstrap = this.http.send(HttpRequest.newBuilder(this.uri).GET().build(),
+        this.bootstrap = this.http.send(HttpRequest.newBuilder(this.uri.resolve(directPage))
+            .GET().build(),
             HttpResponse.BodyHandlers.ofString());
         this.cookie = this.bootstrap.headers().firstValue("Set-Cookie")
             .orElseThrow().split(";", 2)[0];

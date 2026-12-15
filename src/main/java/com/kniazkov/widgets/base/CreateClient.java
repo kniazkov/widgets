@@ -6,8 +6,10 @@ package com.kniazkov.widgets.base;
 import com.kniazkov.json.JsonElement;
 import com.kniazkov.json.JsonObject;
 
+import java.net.InetAddress;
 import java.util.Collections;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -24,20 +26,28 @@ final class CreateClient extends ActionHandler {
     private static final Logger LOGGER = Logger.getLogger(Application.class.getName());
 
     /**
+     * Current page creation request's transport peer. Never derived from the form payload.
+     */
+    private final Optional<InetAddress> remoteAddress;
+
+    /**
      * Constructs a new instance handler.
      *
      * @param application the application instance
      */
     CreateClient(final Application application) {
-        super(application);
+        this(application, null, Optional.empty());
     }
 
     /**
      * @param application owning application
      * @param access verified transport credentials
+     * @param remoteAddress direct HTTP peer from the current request
      */
-    CreateClient(final Application application, final ChannelAccess access) {
+    CreateClient(final Application application, final ChannelAccess access,
+            final Optional<InetAddress> remoteAddress) {
         super(application, access);
+        this.remoteAddress = remoteAddress;
     }
 
     @Override
@@ -86,7 +96,7 @@ final class CreateClient extends ActionHandler {
         /*
          * Prepare a container for request-specific settings passed to a page
          */
-        final PageContext context = new PageContext();
+        final PageContext context = new PageContext(this.remoteAddress);
         context.browserId = parsedBrowserId;
         context.browserSession = this.access == null ? null : this.access.session;
         if (context.browserSession != null && !context.browserSession.touch()) {
