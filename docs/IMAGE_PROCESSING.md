@@ -38,3 +38,40 @@ Animated GIF handling is not part of this static API. The existing
 Open `http://localhost:18488`, choose an image and compare the two file sizes
 with their natural sizes in the browser. The demo displays the actual encoded
 bytes without a second encode. Input data is not persisted.
+
+## Sequential GIF decoding
+
+`GifFrameReader` handles GIF87a and GIF89a raster frames, separately from
+the existing `ImageLoader.load` first-image behavior. It yields complete
+logical-canvas ARGB snapshots, honoring frame offsets, local color tables,
+interlacing, transparent pixels, and disposal to background or previous
+contents. It neither writes animated GIFs nor renders GIF Plain Text blocks.
+
+```java
+try (var reader = GifFrameReader.open(gifBytes, GifDecodeLimits.defaults())) {
+    final var first = reader.nextFrame();
+    if (first != null) {
+        usePreview(first.image(), first.delayMillis());
+    }
+} // remaining frames were never decoded
+```
+
+For all frames, repeat until `nextFrame()` returns null. A returned image
+is the caller's independent snapshot. Do not retain all results if memory
+matters. Delay is the encoded value in milliseconds; zero is not clamped.
+`loopCount()` returns the raw repeat count read so far (0 for infinite, empty
+if none has been read). Loop metadata never causes repeat decoding. A leading
+loop extension is available on opening; a later one is reported once read.
+Undefined logical background, or a background index masked by the current
+frame's global transparent index, is transparent.
+
+In addition to the existing encoded, dimension and working-memory estimates,
+`GifDecodeLimits` bounds frame count and the cumulative sum of each frame's
+logical canvas and rectangle pixels. Limit or corruption errors are reported
+as `IOException`. The current reader cannot resume after failure; it releases
+its buffers. Open a new reader to decode a different input.
+
+```bash
+./run.sh com.kniazkov.widgets.example.GifFrameDecodingExample example.gif
+./run.sh com.kniazkov.widgets.example.GifFrameDecodingExample example.gif --first
+```
