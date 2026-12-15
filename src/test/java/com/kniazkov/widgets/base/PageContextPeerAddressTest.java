@@ -71,6 +71,36 @@ public class PageContextPeerAddressTest {
     }
 
     /**
+     * Moving to a different address does not reuse an open document's application context.
+     */
+    @Test
+    public void bindsOnlyTheExistingDocumentWhenEnabled() throws Exception {
+        final InetAddress first = InetAddress.getByName("127.0.0.1");
+        final InetAddress second = InetAddress.getByName("127.0.0.2");
+        final var records = new LinkedBlockingQueue<Seen>();
+        final var app = new Application(page("root", records));
+        final var server = Server.start(app, new Options.Builder().setPort(0)
+            .setBindAddress(first).setBindPageToRemoteAddress(true).build());
+        try {
+            final int port = server.getPort();
+            final var one = new ProtocolTestBrowser(port, first, "/");
+            final var two = new ProtocolTestBrowser(port, second, "/");
+            final var initial = create(one, one, null, "/");
+            assertSeen(records, "root", first);
+            final var wrongPeer = create(two, one, tab(initial), "/");
+            assertTrue(wrongPeer.get("tabContextExpired").booleanValue());
+            assertTrue(records.isEmpty());
+            final var fresh = create(two, one, null, "/");
+            assertSeen(records, "root", second);
+            assertNotEquals(tab(initial), tab(fresh));
+            assertEquals(tab(initial), tab(create(one, one, tab(initial), "/")));
+            assertSeen(records, "root", first);
+        } finally {
+            server.stop();
+        }
+    }
+
+    /**
      * @param name route label
      * @param records server-side observations
      * @return a page that never publishes the address in its widget tree

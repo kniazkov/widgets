@@ -10,7 +10,9 @@ import com.kniazkov.widgets.controller.EventTestData;
 import com.kniazkov.widgets.view.Button;
 import com.kniazkov.widgets.view.Section;
 import com.kniazkov.widgets.view.TextWidget;
+import java.net.InetAddress;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -26,6 +28,27 @@ import static org.junit.Assert.assertTrue;
  * Native upgrade/AUTH coverage lives in StreamServerTest and the TLS browser probe.
  */
 public final class PushServerTest {
+    /**
+     * Push applies the document binding before registering a subscription or renewing it.
+     */
+    @Test
+    public void checksThePhysicalPeerBeforeSubscribing() throws Exception {
+        try (Fixture fixture = new Fixture(65536, true)) {
+            final JsonObject channel = fixture.create();
+            final BrowserSession owner = fixture.connection.owner();
+            try (Connection missing = new Connection(owner, Optional.empty());
+                 Connection moved = new Connection(owner,
+                    Optional.of(InetAddress.getByName("127.0.0.2")))) {
+                fixture.push.onText(missing, fixture.subscription(channel));
+                fixture.push.onText(moved, fixture.subscription(channel));
+                assertFalse(missing.isOpen());
+                assertFalse(moved.isOpen());
+            }
+            assertTrue(fixture.connection.isOpen());
+            assertTrue(fixture.exchange(true, channel, "[]", "#0").get("result").booleanValue());
+        }
+    }
+
     /**
      * Lost responses replay updates and commands exactly once over either physical transport.
      */
@@ -264,6 +287,14 @@ public final class PushServerTest {
          * @param messageBytes native envelope budget
          */
         Fixture(final int messageBytes) throws Exception {
+            this(messageBytes, false);
+        }
+
+        /**
+         * @param messageBytes native envelope budget
+         * @param bound whether to bind documents to the transport address
+         */
+        Fixture(final int messageBytes, final boolean bound) throws Exception {
             this.app = new Application((root, context) -> {
                 final TextWidget label = new TextWidget("Count: 0");
                 final Button action = new Button("Increment");
@@ -272,13 +303,16 @@ public final class PushServerTest {
                 this.text = label;
                 root.add(new Section(action, label));
             });
-            final var http = Server.start(this.app, new Options.Builder().setPort(0).build());
+            final InetAddress loopback = InetAddress.getByName("127.0.0.1");
+            final var http = Server.start(this.app, new Options.Builder().setPort(0)
+                .setBindAddress(loopback).setBindPageToRemoteAddress(bound).build());
             this.push = PushServer.start(this.app, new StreamOptions(0,
                 "http://localhost:" + http.getPort(), 16, 2, 16, messageBytes, 16,
                 messageBytes * 4, 1000, 500, 5000));
-            this.browser = new ProtocolTestBrowser(http.getPort());
+            this.browser = new ProtocolTestBrowser(http.getPort(), loopback, "/");
             this.connection = new Connection(this.app.browserSession(
-                this.browser.cookie.substring(this.browser.cookie.indexOf('=') + 1)));
+                this.browser.cookie.substring(this.browser.cookie.indexOf('=') + 1)),
+                Optional.of(loopback));
         }
 
         /**
@@ -379,6 +413,10 @@ public final class PushServerTest {
          */
         private final BrowserSession owner;
         /**
+         * Simulated transport address supplied independently of the page credentials.
+         */
+        private final Optional<InetAddress> peer;
+        /**
          * Captured application frames.
          */
         private final LinkedBlockingQueue<String> messages = new LinkedBlockingQueue<>();
@@ -391,7 +429,21 @@ public final class PushServerTest {
          * @param owner authenticated browser
          */
         Connection(final BrowserSession owner) {
+            this(owner, Optional.empty());
+        }
+
+        /**
+         * @param owner authenticated browser
+         * @param peer immediate physical address, if known
+         */
+        Connection(final BrowserSession owner, final Optional<InetAddress> peer) {
             this.owner = owner;
+            this.peer = peer;
+        }
+
+        @Override
+        public Optional<InetAddress> remoteAddress() {
+            return this.peer;
         }
 
         @Override

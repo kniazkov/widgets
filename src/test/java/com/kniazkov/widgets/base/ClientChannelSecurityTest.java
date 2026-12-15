@@ -11,6 +11,7 @@ import com.kniazkov.widgets.view.FileLoader;
 import com.kniazkov.widgets.view.Section;
 import com.kniazkov.widgets.view.RootWidget;
 import com.kniazkov.widgets.view.TextWidget;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -101,6 +102,40 @@ public final class ClientChannelSecurityTest {
     @After
     public void stop() throws Exception {
         this.server.stop();
+    }
+
+    /**
+     * The same browser can resume an address-bound channel after returning to its first network.
+     */
+    @Test
+    public void preservesChannelWhileTheBrowserTemporarilyChangesAddress() throws Exception {
+        this.server.stop();
+        this.app = this.application();
+        final InetAddress original = InetAddress.getByName("127.0.0.1");
+        this.server = Server.start(this.app, new Options.Builder().setPort(0)
+            .setBindAddress(original).setBindPageToRemoteAddress(true).build());
+        final var first = new ProtocolTestBrowser(this.server.getPort(), original, "/");
+        final var moved = new ProtocolTestBrowser(this.server.getPort(),
+            InetAddress.getByName("127.0.0.2"), "/");
+        final JsonObject channel = first.create(null);
+        final var contextAtStart = this.context.get().tabContext;
+        final String event = this.click("#1");
+        final var sync = moved.post(this.syncFields(channel, event), first.headers(channel));
+        assertEquals(403, sync.statusCode());
+        assertTrue(ProtocolTestBrowser.json(sync).get("peerMismatch").booleanValue());
+        assertFalse(sync.body().contains("private account data"));
+        final var upload = this.upload(moved, channel, first.headers(channel));
+        assertEquals(403, upload.statusCode());
+        assertTrue(ProtocolTestBrowser.json(upload).get("peerMismatch").booleanValue());
+        assertEquals(0, this.clicks.get());
+        assertTrue(contextAtStart.isActive());
+        final var resumed = this.sync(first, channel, event);
+        assertEquals(200, resumed.statusCode());
+        assertTrue(resumed.body().contains("private account data"));
+        assertEquals(1, this.clicks.get());
+        assertEquals(200, this.upload(first, channel, first.headers(channel)).statusCode());
+        this.sync(first, channel, event);
+        assertEquals(1, this.clicks.get());
     }
 
     /**

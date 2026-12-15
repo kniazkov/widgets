@@ -3,6 +3,7 @@
  */
 package com.kniazkov.widgets.base;
 
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -33,6 +34,25 @@ public final class StreamServerTest {
             fixture.authenticate(peer);
             peer.socket.sendText("hello", true).join();
             assertEquals("hello", peer.messages.poll(3, TimeUnit.SECONDS));
+            peer.socket.sendClose(1000, "done").join();
+            fixture.awaitEmpty();
+        }
+    }
+
+    /**
+     * The native adapter exposes the authenticated socket's immediate peer.
+     */
+    @Test
+    public void exposesTheNativeTransportAddressToTheServer() throws Exception {
+        final BlockingQueue<InetAddress> addresses = new LinkedBlockingQueue<>();
+        try (Fixture fixture = new Fixture((connection, text) ->
+                connection.remoteAddress().ifPresent(addresses::add))) {
+            final Peer peer = fixture.connect();
+            fixture.authenticate(peer);
+            peer.socket.sendText("peer check", true).join();
+            final InetAddress address = addresses.poll(3, TimeUnit.SECONDS);
+            assertNotNull(address);
+            assertTrue(address.isLoopbackAddress());
             peer.socket.sendClose(1000, "done").join();
             fixture.awaitEmpty();
         }

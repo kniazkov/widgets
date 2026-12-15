@@ -187,7 +187,12 @@ function classifyHttpResponse(query, req) {
     } else if (protocolAction && req.status === 403) {
         let expired = false;
         try {
-            expired = JSON.parse(req.responseText).sessionExpired === true;
+            const denial = JSON.parse(req.responseText);
+            if (denial.peerMismatch === true) {
+                // Keep the queued batch: the same channel may reconnect from its original peer.
+                return null;
+            }
+            expired = denial.sessionExpired === true;
         } catch {
             // An unrecognized denial is terminal, never an automatic retry loop.
         }

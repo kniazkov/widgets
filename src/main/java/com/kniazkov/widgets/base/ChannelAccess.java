@@ -3,6 +3,8 @@
  */
 package com.kniazkov.widgets.base;
 
+import java.net.InetAddress;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -21,16 +23,23 @@ final class ChannelAccess {
      * Server-state epoch presented in a header.
      */
     private final String epoch;
+    /**
+     * Direct peer of the physical connection that supplied these credentials.
+     */
+    private final Optional<InetAddress> peer;
 
     /**
      * @param session authenticated transport session
      * @param token page channel secret
      * @param epoch server-state epoch
+     * @param peer direct transport peer
      */
-    ChannelAccess(final BrowserSession session, final String token, final String epoch) {
+    ChannelAccess(final BrowserSession session, final String token, final String epoch,
+            final Optional<InetAddress> peer) {
         this.session = session;
         this.token = token;
         this.epoch = epoch;
+        this.peer = peer;
     }
 
     /**
@@ -42,7 +51,8 @@ final class ChannelAccess {
      * @param serverId current server epoch
      */
     static void require(final ChannelAccess access, final Client client, final UUID serverId) {
-        final BrowserSession owner = client.getTabContext().getBrowserSession();
+        final TabContext tab = client.getTabContext();
+        final BrowserSession owner = tab.getBrowserSession();
         if (access == null && owner == null) {
             return;
         }
@@ -53,6 +63,12 @@ final class ChannelAccess {
         }
         if (!owner.isActive()) {
             throw new ProtocolAccessException(true);
+        }
+        /*
+         * Only a valid channel receives a retryable denial; do not renew or consume its state.
+         */
+        if (!tab.acceptsRemoteAddress(access.peer)) {
+            throw ProtocolAccessException.wrongPeer();
         }
     }
 }

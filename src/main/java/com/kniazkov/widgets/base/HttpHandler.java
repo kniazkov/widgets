@@ -102,7 +102,7 @@ final class HttpHandler implements com.kniazkov.webserver.Handler {
             return this.route(request, environment);
         } catch (final ProtocolAccessException denied) {
             final JsonObject result = new JsonObject();
-            result.addBoolean(denied.sessionExpired() ? "sessionExpired" : "accessDenied", true);
+            result.addBoolean(denied.responseKey(), true);
             return environment.getResponseFactory().custom(HttpStatus.FORBIDDEN,
                 ContentType.APPLICATION_JSON, result.toString().getBytes(StandardCharsets.UTF_8))
                 .setHeader("Cache-Control", "no-store").build();
@@ -409,7 +409,7 @@ final class HttpHandler implements com.kniazkov.webserver.Handler {
             throw new ProtocolAccessException(false);
         }
         return new ChannelAccess(session, ProtocolSecurity.header(request, "X-Widgets-Channel"),
-            ProtocolSecurity.header(request, "X-Widgets-Epoch"));
+            ProtocolSecurity.header(request, "X-Widgets-Epoch"), request.getRemoteAddress());
     }
 
     /**
