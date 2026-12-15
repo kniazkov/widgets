@@ -40,6 +40,7 @@ function harness(head = "", push = false, initial = "") {
         win.scrollY = y;
     };
     win.requestAnimationFrame = callback => callback();
+    win.cancelAnimationFrame = () => {};
     win.setInterval = callback => {
         intervals.set(++timer, callback);
         return timer;
@@ -99,7 +100,7 @@ function harness(head = "", push = false, initial = "") {
             client
         );
     }
-    function created(id, text = id, tabId, publicDocument) {
+    function created(id, text = id, tabId, publicDocument, tail = []) {
         answer("new instance", {
             id,
             serverId: "server",
@@ -114,7 +115,8 @@ function harness(head = "", push = false, initial = "") {
             { id: "#1", action: "create widget", type: "root", widget: "#1" },
             { id: "#2", action: "create widget", type: "text", widget: "#2" },
             { id: "#3", action: "set text", widget: "#2", text },
-            { id: "#4", action: "append child", widget: "#2", container: "#1" }
+            { id: "#4", action: "append child", widget: "#2", container: "#1" },
+            ...tail
         ]);
     }
     function navigate(href) {
@@ -559,5 +561,85 @@ describe("public bootstrap replacement", () => {
         h.tick();
         h.updates("#10");
         expect(h.win.document.querySelectorAll(".widgets-public")).toHaveLength(1);
+    });
+});
+
+describe("one-time page scroll", () => {
+    const scroll = { id: "#5", action: "scroll page to widget", widget: "#2", highlight: false };
+
+    function useScrollSpy(h) {
+        const calls = [];
+        h.win.Element.prototype.getClientRects = () => [{}];
+        h.win.Element.prototype.scrollIntoView = function () {
+            calls.push(this.textContent);
+            h.win.scrollTo(0, 600);
+        };
+        return calls;
+    }
+
+    it("waits for the final batch and ignores its replay and removed targets", () => {
+        const h = harness();
+        const calls = useScrollSpy(h);
+        h.created("catalog");
+        h.tick();
+        h.updates("catalog", [scroll], { moreUpdates: true });
+        expect(calls).toEqual([]);
+        h.updates("catalog");
+        expect(calls).toEqual(["catalog"]);
+
+        h.win.scrollTo(0, 350);
+        h.tick();
+        h.updates("catalog", [], {
+            updateBase: 4,
+            updateThrough: 5,
+            snapshot: false,
+            updates: [{ ...scroll, sequence: 5 }]
+        });
+        expect(calls).toEqual(["catalog"]);
+        expect(h.win.scrollY).toBe(350);
+
+        h.tick();
+        h.updates("catalog", [
+            scroll,
+            { id: "#6", action: "remove child", widget: "#2", container: "#1" }
+        ]);
+        expect(calls).toEqual(["catalog"]);
+    });
+
+    it("does not re-run an initial command when Back finds an expired server instance", async () => {
+        const h = harness();
+        const calls = useScrollSpy(h);
+        h.created("catalog", "catalog", undefined, undefined, [scroll]);
+        expect(calls).toEqual(["catalog"]);
+        h.win.scrollTo(0, 360);
+        h.navigate("/product");
+        h.created("product");
+        await h.back();
+
+        h.updates("catalog", [], { clientAlive: false });
+        h.created("rebuilt", "catalog after expiry", undefined, undefined, [scroll]);
+        expect(h.win.document.body.textContent).toContain("catalog after expiry");
+        expect(h.win.scrollY).toBe(360);
+        expect(calls).toEqual(["catalog"]);
+    });
+
+    it("drops a command for a hidden page and preserves scroll when Back rebuilds it", async () => {
+        const h = harness();
+        const calls = useScrollSpy(h);
+        h.created("catalog");
+        h.win.scrollTo(0, 370);
+        h.tick();
+        h.navigate("/product");
+        h.created("product");
+        h.updates("catalog", [scroll]);
+        expect(calls).toEqual([]);
+
+        h.tick();
+        h.updates("product", [{ id: "#5", action: "clear page cache" }]);
+        await h.back();
+        h.created("rebuilt", "restored catalog", undefined, undefined, [scroll]);
+        expect(h.win.document.body.textContent).toContain("restored catalog");
+        expect(h.win.scrollY).toBe(370);
+        expect(calls).toEqual([]);
     });
 });

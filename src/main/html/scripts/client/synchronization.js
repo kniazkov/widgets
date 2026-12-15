@@ -173,7 +173,8 @@ function sendSynchronizeRequest(callback) {
                 mainCycleTask?.received(sentEvents.length > 0 || json.updates.length > 0);
                 recordRequestSuccess();
                 if (pageContext && !moreUpdates) {
-                    pageContext.ready();
+                    const allowScroll = pageContext.ready();
+                    flushPageScroll(allowScroll);
                 }
             } catch (error) {
                 showClientError(error);

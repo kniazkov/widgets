@@ -11,6 +11,7 @@ import com.kniazkov.widgets.common.RMId;
 import com.kniazkov.widgets.protocol.AppendChild;
 import com.kniazkov.widgets.protocol.RemoveChild;
 import com.kniazkov.widgets.protocol.ResetClient;
+import com.kniazkov.widgets.protocol.ScrollPageToWidget;
 import com.kniazkov.widgets.protocol.ClearPageCache;
 import com.kniazkov.widgets.protocol.Update;
 import java.util.ArrayList;
@@ -552,6 +553,32 @@ public final class RootWidget extends Widget<RootWidgetStyle>
      */
     public void openPageInNewTab(final String href) {
         this.pushUpdate(new OpenPageInNewTab(href));
+    }
+
+    /**
+     * Scrolls to an attached widget on this page after its browser updates have been applied.
+     *
+     * @param target widget owned by and currently attached to this page
+     * @throws IllegalArgumentException if the target is detached or belongs to another page
+     */
+    public void scrollIntoView(final Widget<?> target) {
+        this.scrollIntoView(target, false);
+    }
+
+    /**
+     * Scrolls once to an attached widget, optionally drawing a temporary outline in the browser.
+     * Invoke after adding the target; the highlight does not change the widget's style.
+     *
+     * @param target widget owned by and currently attached to this page
+     * @param highlight whether to briefly highlight the widget after scrolling
+     * @throws IllegalArgumentException if the target is detached or belongs to another page
+     */
+    public void scrollIntoView(final Widget<?> target, final boolean highlight) {
+        if (Objects.requireNonNull(target, "target").getRootWidget().orElse(null) != this
+                || target.isRetired()) {
+            throw new IllegalArgumentException("Scroll target must be attached to this page");
+        }
+        this.pushUpdate(new ScrollPageToWidget(target.getId(), highlight));
     }
 
     /**
