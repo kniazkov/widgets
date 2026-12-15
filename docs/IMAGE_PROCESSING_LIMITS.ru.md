@@ -103,3 +103,13 @@ JPEG и повторяет кодирование меньших размеро�
 работу и лимиты `ImageDecodeLimits`. Для превью вызовите `nextFrame()` один
 раз внутри try-with-resources. Обычный `ImageLoader.load` не меняется.
 Пример запуска: [Sequential GIF decoding](IMAGE_PROCESSING.md#sequential-gif-decoding).
+
+### Уменьшение GIF с сохранением анимации
+
+`ImageProcessor.processGif` уменьшает логический холст, сохраняя порядок
+кадров, задержки и повторы. Если GIF не влезает в предел байтов, при
+`fallbackToFirstFrame = true` получается уменьшенный первый кадр в PNG или
+JPEG. Тип и размер результата берутся из его фактических байтов. Повреждение
+входа не считается превышением выходного лимита; при нехватке байтов для
+любого разрешённого результата выбрасывается `ImageSizeLimitException`.
+[Пример кода и запуска](IMAGE_PROCESSING.md#bounded-animated-gif-output).

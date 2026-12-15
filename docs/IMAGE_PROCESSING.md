@@ -75,3 +75,44 @@ its buffers. Open a new reader to decode a different input.
 ./run.sh com.kniazkov.widgets.example.GifFrameDecodingExample example.gif
 ./run.sh com.kniazkov.widgets.example.GifFrameDecodingExample example.gif --first
 ```
+
+## Bounded animated GIF output
+
+`ImageProcessor.processGif` uses that forward reader and writes one resized
+composited frame at a time. It preserves aspect ratio, sequence timing and
+repeat metadata. It respects independent width, height and byte ceilings
+without enlarging. GIF has binary transparency and a limited palette; colors
+introduced by interpolation may be quantized.
+
+```java
+final var input = GifDecodeLimits.defaults();
+try {
+    final var result = ImageProcessor.processGif(gifBytes, input,
+        new ImageOutputLimits(1024, 1024, byteLimit), true);
+    if ("image/gif".equals(result.contentType())) {
+        publishAnimation(result);
+    } else {
+        publishStill(result); // a PNG or JPEG containing the first frame
+    }
+} catch (ImageSizeLimitException noOutputFits) {
+    reportOutputBudgetExceeded();
+} catch (IOException invalidInputOrEncoderFailure) {
+    reportProcessingFailure(invalidInputOrEncoderFailure);
+}
+```
+
+With a generous byte limit the result is GIF; a lower limit can return the
+static first frame, compressed or reduced further by the static image policy.
+An animation exactly equal to the byte limit still fits. Pass `false` when
+the caller requires GIF and prefers an explicit size error to a still.
+The source is still validated to the end after an animation exceeds the
+cap, so malformed GIFs do not get silently published as stills.
+
+```bash
+./run.sh com.kniazkov.widgets.example.GifResizeExample example.gif generous 1000000
+./run.sh com.kniazkov.widgets.example.GifResizeExample example.gif tighter 50000
+```
+
+The example chooses the extension from the actual MIME type. Depending on
+the GIF, the smaller example budget may still fit the GIF or may be too small
+for either version; inspect the reported type and size.

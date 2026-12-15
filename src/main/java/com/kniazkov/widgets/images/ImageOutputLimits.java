@@ -4,7 +4,7 @@
 package com.kniazkov.widgets.images;
 
 /**
- * Independent limits for an encoded static image.
+ * Independent limits for an encoded image.
  *
  * @param maxWidth maximum output width in pixels
  * @param maxHeight maximum output height in pixels
