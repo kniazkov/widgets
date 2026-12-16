@@ -142,6 +142,11 @@ public final class Options {
     private final boolean debug;
 
     /**
+     * Whether HTTP-created document channels are bound to their initial transport peer.
+     */
+    private final boolean bindPageToRemoteAddress;
+
+    /**
      * Fonts whose stylesheets are connected to every application page.
      */
     private final List<WebFont> webFonts;
@@ -178,6 +183,7 @@ public final class Options {
             ? Math.min(1024, builder.uploadLimits.filesPerApplication())
             : builder.uploadQueueCapacity;
         this.debug = builder.debug;
+        this.bindPageToRemoteAddress = builder.bindPageToRemoteAddress;
         this.webFonts = List.copyOf(builder.webFonts);
         this.staticSources = List.copyOf(builder.staticSources);
     }
@@ -299,6 +305,13 @@ public final class Options {
      */
     public boolean isDebug() {
         return this.debug;
+    }
+
+    /**
+     * @return whether each live browser document is bound to its initial transport address
+     */
+    public boolean isPageBoundToRemoteAddress() {
+        return this.bindPageToRemoteAddress;
     }
 
     /**
@@ -490,6 +503,11 @@ public final class Options {
          * Whether browser and server debug logging is enabled.
          */
         private boolean debug = true;
+
+        /**
+         * Opt-in address comparison for server-owned document channels.
+         */
+        private boolean bindPageToRemoteAddress;
 
         /**
          * Fonts to connect to every application page.
@@ -741,6 +759,18 @@ public final class Options {
          */
         public Builder setDebug(final boolean value) {
             this.debug = value;
+            return this;
+        }
+
+        /**
+         * Binds subsequent HTTP and WebSocket requests for each browser document to the
+         * same direct network address that created the document. Off by default.
+         *
+         * @param value whether to require address equality
+         * @return this builder
+         */
+        public Builder setBindPageToRemoteAddress(final boolean value) {
+            this.bindPageToRemoteAddress = value;
             return this;
         }
 

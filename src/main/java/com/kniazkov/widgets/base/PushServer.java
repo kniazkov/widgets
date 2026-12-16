@@ -151,7 +151,8 @@ public final class PushServer implements AutoCloseable, StreamHandler, PushServi
             if ("subscribe".equals(type)) {
                 final JsonObject credentials = packet.get("channel").objectValueOrThrow();
                 final ChannelAccess access = new ChannelAccess(connection.owner(),
-                    credentials.get("token").stringValue(), credentials.get("epoch").stringValue());
+                    credentials.get("token").stringValue(), credentials.get("epoch").stringValue(),
+                    connection.remoteAddress());
                 final Client client = this.application.streamClient(RMId.parse(name), access);
                 if (!document.channels.containsKey(name) && document.channels.size() >= CHANNELS) {
                     connection.close();
@@ -199,7 +200,8 @@ public final class PushServer implements AutoCloseable, StreamHandler, PushServi
                 }
                 final JsonObject credentials = packet.get("channel").objectValueOrThrow();
                 final ChannelAccess access = new ChannelAccess(connection.owner(),
-                    credentials.get("token").stringValue(), credentials.get("epoch").stringValue());
+                    credentials.get("token").stringValue(), credentials.get("epoch").stringValue(),
+                    connection.remoteAddress());
                 this.application.streamClient(subscription.client.getId(), access);
                 final Map<String, String> request = new java.util.HashMap<>();
                 request.put("client", channel);
@@ -211,7 +213,7 @@ public final class PushServer implements AutoCloseable, StreamHandler, PushServi
                     try {
                         data = new Synchronize(this.application, access).process(request);
                     } catch (final ProtocolAccessException denied) {
-                        data = failure(denied.sessionExpired() ? "sessionExpired" : "accessDenied");
+                        data = failure(denied.responseKey());
                     } catch (final RuntimeException | Error failure) {
                         data = failure("clientError");
                     }

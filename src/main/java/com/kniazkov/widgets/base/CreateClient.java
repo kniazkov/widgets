@@ -103,7 +103,7 @@ final class CreateClient extends ActionHandler {
             throw new ProtocolAccessException(true);
         }
         context.tabContext = this.application.resolveTab(
-            parsedBrowserId, data.get("tabId"), context.browserSession);
+            parsedBrowserId, data.get("tabId"), context.browserSession, this.remoteAddress);
         if (context.tabContext == null) {
             final JsonObject expired = new JsonObject();
             expired.addBoolean("result", false);

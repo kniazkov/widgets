@@ -5,9 +5,12 @@ package com.kniazkov.widgets.base;
 
 import com.kniazkov.json.Json;
 import com.kniazkov.json.JsonParsingMode;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.Optional;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -88,6 +91,13 @@ public final class StreamEndpoint implements StreamConnection, Session.Listener 
     @Override
     public BrowserSession owner() {
         return this.owner;
+    }
+
+    @Override
+    public Optional<InetAddress> remoteAddress() {
+        final Session current = this.socket;
+        return current != null && current.getRemoteSocketAddress() instanceof InetSocketAddress peer
+            ? Optional.ofNullable(peer.getAddress()) : Optional.empty();
     }
 
     @Override

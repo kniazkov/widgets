@@ -7,9 +7,11 @@ import com.kniazkov.json.JsonObject;
 import com.kniazkov.widgets.common.RMId;
 import com.kniazkov.widgets.common.UploadProtocol;
 import com.kniazkov.widgets.view.RootWidget;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -489,13 +491,30 @@ public final class Application implements AutoCloseable {
      * @return owned context, or null if invalid or revoked
      */
     TabContext resolveTab(final UUID browserId, final String token, final BrowserSession owner) {
+        return this.resolveTab(browserId, token, owner, Optional.empty());
+    }
+
+    /**
+     * @param browserId application browser metadata
+     * @param token optional document identity
+     * @param owner verified transport owner
+     * @param peer direct network address for this request, not forwarding metadata
+     * @return owned context, or null if invalid, revoked or bound to another address
+     */
+    TabContext resolveTab(final UUID browserId, final String token, final BrowserSession owner,
+            final Optional<InetAddress> peer) {
+        final boolean bind = owner != null && this.options.isPageBoundToRemoteAddress();
+        if (bind && peer.isEmpty()) {
+            throw new ProtocolAccessException(false);
+        }
         if (token == null) {
             synchronized (this.lifecycle) {
                 if (this.closed) {
                     return null;
                 }
                 final TabContext tab = new TabContext(
-                    owner, browserId, this.options.getClientLifetime());
+                    owner, browserId, this.options.getClientLifetime(),
+                    bind ? peer : Optional.empty());
                 this.tabs.put(tab.getId(), tab);
                 return tab;
             }
@@ -503,7 +522,8 @@ public final class Application implements AutoCloseable {
         try {
             final TabContext tab = this.tabs.get(UUID.fromString(token));
             if (tab != null && tab.getBrowserSession() == owner
-                    && tab.getBrowserId().equals(browserId) && tab.touch()) {
+                    && tab.getBrowserId().equals(browserId)
+                    && tab.acceptsRemoteAddress(peer) && tab.touch()) {
                 return tab;
             }
         } catch (final IllegalArgumentException invalid) {

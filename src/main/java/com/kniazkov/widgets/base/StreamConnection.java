@@ -3,6 +3,9 @@
  */
 package com.kniazkov.widgets.base;
 
+import java.net.InetAddress;
+import java.util.Optional;
+
 /**
  * Authenticated physical channel. It does not assign event IDs or implement widget replay.
  * Application callbacks must still authorize each business operation.
@@ -12,6 +15,13 @@ public interface StreamConnection extends AutoCloseable {
      * @return authenticated browser owner, not an application user identity
      */
     BrowserSession owner();
+
+    /**
+     * @return direct WebSocket peer, or empty for a transport that cannot supply it
+     */
+    default Optional<InetAddress> remoteAddress() {
+        return Optional.empty();
+    }
 
     /**
      * Offers a complete text message without waiting for the socket writer.

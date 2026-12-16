@@ -111,3 +111,23 @@ test("throwing callbacks cannot strand sibling requests during channel close", (
         dom.window.close();
     }
 });
+
+test("an authenticated address change preserves queued work unlike a generic denial", () => {
+    const dom = new JSDOM("", { runScripts: "outside-only" });
+    try {
+        dom.window.eval(readScript("shared/transport.js"));
+        const query = { action: "synchronize" };
+        const forbidden = responseText => ({ status: 403, responseText });
+        expect(dom.window.classifyHttpResponse(query, forbidden('{"peerMismatch":true}'))).toBe(
+            null
+        );
+        expect(
+            JSON.parse(dom.window.classifyHttpResponse(query, forbidden('{"accessDenied":true}')))
+        ).toEqual({ accessDenied: true });
+        expect(
+            JSON.parse(dom.window.classifyHttpResponse(query, forbidden('{"sessionExpired":true}')))
+        ).toEqual({ sessionExpired: true });
+    } finally {
+        dom.window.close();
+    }
+});

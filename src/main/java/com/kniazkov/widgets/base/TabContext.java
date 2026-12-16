@@ -3,7 +3,9 @@
  */
 package com.kniazkov.widgets.base;
 
+import java.net.InetAddress;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
@@ -28,6 +30,11 @@ public final class TabContext {
      * Server-verified transport owner, or null for unbound in-process contexts.
      */
     private BrowserSession browserSession;
+
+    /**
+     * Initial transport peer when this document is address-bound, otherwise empty.
+     */
+    private final Optional<InetAddress> boundAddress;
 
     /**
      * Maximum inactivity in nanoseconds.
@@ -55,7 +62,18 @@ public final class TabContext {
      * @param milliseconds inactivity timeout
      */
     TabContext(final BrowserSession session, final UUID browserId, final long milliseconds) {
-        this(browserId, milliseconds);
+        this(session, browserId, milliseconds, Optional.empty());
+    }
+
+    /**
+     * @param session verified transport owner
+     * @param browserId untrusted browser identifier
+     * @param milliseconds inactivity timeout
+     * @param boundAddress direct peer required by this document, or empty
+     */
+    TabContext(final BrowserSession session, final UUID browserId, final long milliseconds,
+            final Optional<InetAddress> boundAddress) {
+        this(browserId, milliseconds, System::nanoTime, boundAddress);
         this.browserSession = session;
     }
 
@@ -84,10 +102,31 @@ public final class TabContext {
      * @param clock monotonic clock
      */
     TabContext(final UUID browserId, final long milliseconds, final LongSupplier clock) {
+        this(browserId, milliseconds, clock, Optional.empty());
+    }
+
+    /**
+     * @param browserId owning browser
+     * @param milliseconds inactivity timeout
+     * @param clock monotonic clock
+     * @param boundAddress direct peer required by this document, or empty
+     */
+    private TabContext(final UUID browserId, final long milliseconds, final LongSupplier clock,
+            final Optional<InetAddress> boundAddress) {
+        this.boundAddress = Objects.requireNonNull(boundAddress, "boundAddress");
         this.browserId = Objects.requireNonNull(browserId, "browserId");
         this.lifetime = TimeUnit.MILLISECONDS.toNanos(milliseconds);
         this.clock = Objects.requireNonNull(clock, "clock");
         this.lastActivity = clock.getAsLong();
+    }
+
+    /**
+     * Check the immutable binding without renewing or revoking the original document.
+     * @param peer the current physical connection's peer, if known
+     * @return whether this address is permitted to use the document
+     */
+    boolean acceptsRemoteAddress(final Optional<InetAddress> peer) {
+        return this.boundAddress.isEmpty() || this.boundAddress.equals(peer);
     }
 
     /**

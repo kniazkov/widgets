@@ -25,7 +25,7 @@ public final class PeerAddressExample {
 
     /**
      * Starts the demonstration on IPv4 loopback only.
-     * @param args optional listen port
+     * @param args optional listen port followed by an optional binding flag
      * @throws UnknownHostException if the loopback literal cannot be read
      */
     public static void main(final String[] args) throws UnknownHostException {
@@ -33,6 +33,7 @@ public final class PeerAddressExample {
         final Application app = new Application(page("Home", "Open details", "/details"));
         app.addPage("details", page("Details", "Back to home", "/"));
         Server.start(app, new Options.Builder().setPort(port)
+            .setBindPageToRemoteAddress(args.length > 1 && Boolean.parseBoolean(args[1]))
             .setBindAddress(InetAddress.getByName("127.0.0.1")).build());
     }
 
