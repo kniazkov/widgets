@@ -44,3 +44,23 @@ HTTP and push must see the same direct client or proxy address. If both go
 through one proxy address, the check does not distinguish visitors behind it.
 The option is not a replacement for authentication or application permissions.
 To turn it on in the example, use `PeerAddressExample 18489 true`.
+
+## Protected resource URLs
+
+Use `Options.Builder.addProtectedResourceSource(new ProtectedResourceSource(prefix, resolver))`
+for application-owned files that must be authorized on each GET. The resolver sees a decoded,
+relative resource key and an optional immediate transport-peer address. It must check the current
+policy and record state before opening content. Return `Optional.empty()` for missing or denied
+keys; both receive an empty 404. Successful requests transfer ownership of the fresh stream to
+Widgets, which reads it into memory and closes it even on failure. Use bounded payloads.
+Opening or reading failures return an empty 500. No protected response uses a public file fallback,
+ETag, 304, or an immutable version URL. All protected responses have `Cache-Control: no-store`.
+
+Keep protected bytes outside every public root and mount. Explicit public and protected mounts
+cannot overlap. A protected mount cannot own a registered page or a framework route. Use stable
+application keys, not unchecked filesystem paths. Behind a shared proxy, the immediate address
+identifies the proxy, not an individual visitor. The framework does not use forwarding headers.
+
+Run `./run.sh com.kniazkov.widgets.example.ProtectedResourceExample`. Request
+`/protected/sample.png` from the local browser, click **Hide image** and request the same URL again,
+then click **Show image** and repeat. The responses are 200, 404 and 200 with no URL change.

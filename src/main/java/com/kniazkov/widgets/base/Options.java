@@ -157,6 +157,11 @@ public final class Options {
     private final List<StaticSource> staticSources;
 
     /**
+     * Application-owned protected resource mounts.
+     */
+    private final List<ProtectedResourceSource> protectedResources;
+
+    /**
      * Creates immutable options from a builder snapshot.
      *
      * @param builder source builder
@@ -186,6 +191,39 @@ public final class Options {
         this.bindPageToRemoteAddress = builder.bindPageToRemoteAddress;
         this.webFonts = List.copyOf(builder.webFonts);
         this.staticSources = List.copyOf(builder.staticSources);
+        this.protectedResources = List.copyOf(builder.protectedResources);
+        for (final ProtectedResourceSource mount : this.protectedResources) {
+            for (final StaticSource source : this.staticSources) {
+                if (overlaps(mount.prefix(), source.getPrefix())) {
+                    throw new IllegalArgumentException(
+                        "Public and protected resource mounts overlap");
+                }
+            }
+        }
+    }
+
+    /**
+     * Selects the unique protected resource mount without public fallback.
+     * @param path request path
+     * @return matching mount, or null
+     */
+    ProtectedResourceSource protectedResource(final String path) {
+        for (final ProtectedResourceSource mount : this.protectedResources) {
+            if (mount.matches(path)) {
+                return mount;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Compares canonical prefixes, each ending in a segment separator.
+     * @param first first prefix
+     * @param second second prefix
+     * @return whether the mounts share any path
+     */
+    private static boolean overlaps(final String first, final String second) {
+        return first.startsWith(second) || second.startsWith(first);
     }
 
     /**
@@ -520,6 +558,11 @@ public final class Options {
         private final List<StaticSource> staticSources = new ArrayList<>();
 
         /**
+         * Protected mounts registered by the application.
+         */
+        private final List<ProtectedResourceSource> protectedResources = new ArrayList<>();
+
+        /**
          * Sets the external origin used by CSRF checks and Secure session cookies.
          * Configure this explicitly behind a reverse proxy; forwarded headers are ignored.
          * @param value absolute HTTP(S) origin, without a path, query or credentials
@@ -795,6 +838,23 @@ public final class Options {
          */
         public Options build() {
             return new Options(this);
+        }
+
+        /**
+         * Registers a protected resource mount. The prefix cannot overlap another mount or
+         * own a registered page or framework route.
+         * @param source configured GET mount
+         * @return this builder
+         */
+        public Builder addProtectedResourceSource(final ProtectedResourceSource source) {
+            Objects.requireNonNull(source, "source");
+            for (final ProtectedResourceSource existing : this.protectedResources) {
+                if (overlaps(existing.prefix(), source.prefix())) {
+                    throw new IllegalArgumentException("Protected resource mounts overlap");
+                }
+            }
+            this.protectedResources.add(source);
+            return this;
         }
 
         /**

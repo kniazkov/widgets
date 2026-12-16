@@ -255,8 +255,8 @@ public final class Application implements AutoCloseable {
             if (this.starting) {
                 throw new IllegalStateException("Application already started");
             }
-            this.starting = true;
             this.setOptions(settings);
+            this.starting = true;
         }
     }
 
@@ -439,7 +439,11 @@ public final class Application implements AutoCloseable {
     public void addPage(final String address, final Page page) {
         synchronized (this.lifecycle) {
             this.requireOpen();
-            this.pages.put("/" + address, page);
+            final String path = "/" + address;
+            if (this.options != null && this.options.protectedResource(path) != null) {
+                throw new IllegalArgumentException("Page overlaps a protected resource mount");
+            }
+            this.pages.put(path, page);
         }
     }
 
@@ -467,7 +471,12 @@ public final class Application implements AutoCloseable {
      *
      * @param options application options
      */
-    void setOptions(Options options) {
+    void setOptions(final Options options) {
+        for (final String path : this.pages.keySet()) {
+            if (options.protectedResource(path) != null) {
+                throw new IllegalArgumentException("Page overlaps a protected resource mount");
+            }
+        }
         this.options = options;
         this.uploads = new com.kniazkov.widgets.view.UploadRegistry(options);
     }

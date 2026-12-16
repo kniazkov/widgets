@@ -198,7 +198,7 @@ public final class StaticSource {
     /**
      * Validates a decoded relative file path without decoding it again.
      */
-    private static void requireRelative(final String path) {
+    static void requireRelative(final String path) {
         if (path.isEmpty() || path.startsWith("/") || path.endsWith("/")) {
             throw new SecurityException("Not a relative file path");
         }
@@ -218,7 +218,7 @@ public final class StaticSource {
     /**
      * Normalizes configuration prefixes and rejects broad or ambiguous mounts.
      */
-    private static String canonicalRoot(final String value) {
+    static String canonicalRoot(final String value) {
         Objects.requireNonNull(value, "prefix");
         if (!value.startsWith("/") || value.equals("/")) {
             throw new IllegalArgumentException("An absolute non-root prefix is required");
