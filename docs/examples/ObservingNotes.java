@@ -1,3 +1,6 @@
+/*
+ * Copyright (c) 2026 Ivan Kniazkov
+ */
 package example;
 
 import com.kniazkov.widgets.base.Application;
