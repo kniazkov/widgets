@@ -90,7 +90,22 @@ npm run test:browser
 Сборка `install` проходит `verify` и локально устанавливает кандидат для независимого
 Maven consumer. В pipeline consumer собирается отдельным Maven-проектом с фиксированной
 зависимостью, а затем запускается против проверяемого JAR. Это smoke отдельного
-потребителя.
+потребителя. Минимальный потребитель отдельно зависит от `widgets-core` и
+`widgets-http`; полный зависит от `widgets`. Получи runtime classpath для каждого
+и запусти проверки комплектации:
+
+```sh
+for consumer in minimal consumer; do
+  mvn -B -ntp -f src/test/$consumer/pom.xml verify dependency:build-classpath \
+    -Dmdep.outputFile=target/classpath.txt -DincludeScope=runtime
+done
+python3 modules/test/classpath.py
+npx playwright test --config=modules/test/playwright.config.mjs
+```
+
+Для ручной проверки открой [пример LiveRecordPanel](../DATABASE.md#binding-an-ordered-result-to-a-panel)
+в двух браузерах. Сверь перемещение записей, независимую заметку на странице и
+освобождение одной привязки без остановки другой.
 
 `Release candidate` запускается для PR, вручную и при push `v*`. Он проверяет:
 

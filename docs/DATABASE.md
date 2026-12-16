@@ -229,9 +229,20 @@ a more recent view. Closing the page closes its binding automatically; calling
 another tab's binding.
 
 Run [LiveRecordPanelExample](../src/main/java/com/kniazkov/widgets/example/LiveRecordPanelExample.java)
-and open it in two tabs to try independent limits, shared record models, and one
-batch that changes the order. To start it from the repository root, run
-`./run.sh com.kniazkov.widgets.example.LiveRecordPanelExample`.
+from the repository root:
+
+```sh
+./run.sh com.kniazkov.widgets.example.LiveRecordPanelExample 18080
+```
+
+Open `http://localhost:18080/` in two browsers. Keep **Show 2** in one and
+choose **Show 3** in the other. Type different text in **Note for this page
+only** in each browser: those fields are independent, unlike the editors bound
+to the same record model. Choose **Replace B with D and move C first**. The first
+browser shows C, A; the second shows C, A, D. Editing A's record field is reflected
+in both browsers. Then use **Close this binding** in one browser and **Add a
+record at the front** in the other: only the still-attached page follows the
+change. The page-local notes do not move or reset during record updates.
 
 ## Persistence formats
 

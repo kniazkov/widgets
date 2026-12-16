@@ -6,9 +6,28 @@ and published artifacts. Entries never imply an artifact is already on Maven Cen
 
 ## [0.2.4]
 
-- Open the next compatible release candidate for the Imageboard prerequisites.
-- No public API changes in this version bump. Continue using the published release
-  until the candidate is published.
+- Observe transaction-level snapshots of live database queries and bind an ordered
+  result to a page with [LiveRecordPanel](docs/DATABASE.md#binding-an-ordered-result-to-a-panel).
+  Visible records retain their widgets on reorder; each page has its own limit and binding.
+- Apply selection edits to the current text draft, opt into
+  [short-message Markdown](docs/MARKDOWN.md), and scroll to mounted widgets or
+  follow new content only when the reader is already at the bottom (see [page tail](docs/PAGE_TAIL.md)).
+- Enforce independent image upload limits and process animated GIFs with bounded decoding
+  and a static fallback when the result cannot fit (see [image processing](docs/IMAGE_PROCESSING.md)).
+- Expose the direct peer address in PageContext and optionally bind an open page
+  to that address. Upgrade the Webserver dependency to 2.1.0.
+- Add access-checked GET handlers for uploaded resources, and make the multipart
+  limits and upload manager behavior explicit in the [upload guide](docs/UPLOAD_MANAGER.md).
+
+### Compatibility
+
+- New page options and Markdown behavior are opt-in. The default Markdown mode,
+  unbound pages, and the HTTP and ordered-update protocol versions remain unchanged.
+- Upgrade all Widgets modules together, recompile consumers, and reload open browser
+  pages after switching the deployed build. Do not mix the Java and browser assets
+  from different builds. To roll back, restore the previous complete build and reload.
+- Until the tag and Maven artifacts are published, keep using the published version
+  in projects that build from Maven Central.
 
 ## [0.2.3]
 
