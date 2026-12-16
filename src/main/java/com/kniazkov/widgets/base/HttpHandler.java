@@ -31,6 +31,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -126,6 +127,10 @@ final class HttpHandler implements com.kniazkov.webserver.Handler {
         final ResponseFactory responses = environment.getResponseFactory();
         final HttpMethod method = request.getHeaders().getMethod();
         final String requestPath = request.getPath().getPath();
+        final ProtectedResourceSource mount = this.options.protectedResource(requestPath);
+        if (mount != null) {
+            return protectedResource(request, responses, method, requestPath, mount);
+        }
         final Map<String, String> parameters = flatten(
             method == HttpMethod.POST ? request.getForm() : request.getQuery()
         );
@@ -377,6 +382,52 @@ final class HttpHandler implements com.kniazkov.webserver.Handler {
          * Resource not found
          */
         return responses.notFound();
+    }
+
+    /**
+     * Serves one protected GET without entering the public static cache or page pipeline.
+     * @param request current HTTP request
+     * @param responses response factory
+     * @param method request method
+     * @param path decoded request path
+     * @param mount selected protected mount
+     * @return response with no-store, including errors
+     * @throws ServerException if the response cannot be constructed
+     */
+    private static Response protectedResource(final Request request,
+            final ResponseFactory responses, final HttpMethod method, final String path,
+            final ProtectedResourceSource mount) throws ServerException {
+        if (method != HttpMethod.GET) {
+            return responses.custom(HttpStatus.METHOD_NOT_ALLOWED, ContentType.TEXT_PLAIN,
+                new byte[0]).setHeader("Allow", "GET").setHeader("Cache-Control", "no-store")
+                .build();
+        }
+        try {
+            final Optional<ProtectedResourceSource.Resource> found =
+                mount.resolve(path, request.getRemoteAddress());
+            if (found.isEmpty()) {
+                return responses.custom(HttpStatus.NOT_FOUND, ContentType.TEXT_PLAIN, new byte[0])
+                    .setHeader("Cache-Control", "no-store").build();
+            }
+            final ProtectedResourceSource.Resource resource = found.get();
+            /*
+             * Close before returning the response, even if the application stream fails.
+             */
+            final byte[] bytes;
+            try (InputStream stream = resource.stream()) {
+                bytes = stream.readAllBytes();
+            }
+            return responses.custom(HttpStatus.OK, resource.type(), bytes)
+                .setHeader("Cache-Control", "no-store")
+                .setHeader("X-Content-Type-Options", "nosniff").build();
+        } catch (final IOException | RuntimeException failure) {
+            /*
+             * Do not expose application exceptions, lookup keys or filesystem paths.
+             */
+            LOGGER.warning("Protected resource could not be served");
+            return responses.custom(HttpStatus.INTERNAL_SERVER_ERROR, ContentType.TEXT_PLAIN,
+                new byte[0]).setHeader("Cache-Control", "no-store").build();
+        }
     }
 
     /**
