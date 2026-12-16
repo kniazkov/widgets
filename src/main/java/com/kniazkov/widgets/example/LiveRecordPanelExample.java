@@ -24,6 +24,7 @@ import com.kniazkov.widgets.view.Panel;
 import com.kniazkov.widgets.view.RootWidget;
 import com.kniazkov.widgets.view.Section;
 import com.kniazkov.widgets.view.TextWidget;
+import java.net.InetAddress;
 import java.util.List;
 
 /**
@@ -52,12 +53,17 @@ public final class LiveRecordPanelExample {
     }
 
     /**
-     * Starts an in-memory demonstration; open it in two tabs and choose different limits.
+     * Starts an in-memory demonstration on loopback.
      *
-     * @param arguments ignored
+     * @param arguments optional local port; the default is 8080
      */
     public static void main(final String[] arguments) {
-        Server.start(application(new NoPersistence()), new Options.Builder().build());
+        final Options.Builder options = new Options.Builder()
+            .setBindAddress(InetAddress.getLoopbackAddress());
+        if (arguments.length > 0) {
+            options.setPort(Integer.parseInt(arguments[0]));
+        }
+        Server.start(application(new NoPersistence()), options.build());
     }
 
     /**
@@ -81,7 +87,13 @@ public final class LiveRecordPanelExample {
                 visible.setAccessibleName("Visible records");
                 final IntegerModel limit = new IntegerModel(2);
                 root.add(new Section(new TextWidget(
-                    "Open this page in two tabs and choose different limits.")));
+                    "Open this page in two browsers and choose different limits.")));
+                /*
+                 * This field belongs to the page, unlike the editors bound to shared records.
+                 */
+                final InputField note = new InputField();
+                note.setAccessibleName("Note for this page only");
+                root.add(new Section(new TextWidget("Note for this page only: "), note));
                 root.add(visible);
                 final var binding = LiveRecordPanel.bind(visible, view, limit,
                     LiveRecordPanelExample::recordBlock);
