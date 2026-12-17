@@ -32,8 +32,11 @@ function showUploadError(code, limitBytes) {
     uploadErrorNotice.dataset.uploadError = code;
     const limit = Number.isSafeInteger(limitBytes) && limitBytes >= 0 ? limitBytes : null;
     if (code === "fileTooLarge" && limit !== null) {
-        uploadErrorNotice.textContent =
-            "File is too large. Maximum file size: " + limit + " bytes.";
+        // The document language is set by Options, including tags such as ru-RU.
+        const russian = document.documentElement.lang.toLowerCase().split("-")[0] === "ru";
+        uploadErrorNotice.textContent = russian
+            ? "Файл слишком большой. Максимальный размер файла: " + limit + " байт."
+            : "File is too large. Maximum file size: " + limit + " bytes.";
     } else if (code === "chunkTooLarge" && limit !== null) {
         uploadErrorNotice.textContent =
             "Upload chunk is too large. Maximum chunk size: " + limit + " bytes.";
@@ -145,6 +148,7 @@ function setAcceptedFiles(data) {
 // Registers all selected files before the binary scheduler starts sending their chunks.
 function loadFiles(widget, descriptions) {
     const selected = [];
+    let rejected = false;
     if (descriptions.length) clearUploadError();
     for (let index = 0; index < descriptions.length; index++) {
         const descr = descriptions[index];
@@ -154,6 +158,18 @@ function loadFiles(widget, descriptions) {
             descr.size > uploadProtocol.maxFileSize
         ) {
             showUploadError("fileTooLarge", uploadProtocol.maxFileSize);
+            if (Number.isSafeInteger(descr.size) && descr.size > uploadProtocol.maxFileSize) {
+                // Metadata shares the ordering of ordinary selection and later click events.
+                if (
+                    createEvent(widget, "upload rejected", {
+                        fileId: ++lastFileId,
+                        size: descr.size
+                    }) === false
+                ) {
+                    return;
+                }
+                rejected = true;
+            }
             continue;
         }
         if (
@@ -193,6 +209,8 @@ function loadFiles(widget, descriptions) {
     }
     if (selected.length > 0) {
         acknowledgeSelections(selected);
+    } else if (rejected) {
+        sendSynchronizeRequest();
     }
 }
 

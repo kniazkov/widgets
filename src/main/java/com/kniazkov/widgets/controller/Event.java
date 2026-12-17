@@ -608,6 +608,29 @@ public abstract class Event<T> {
     };
 
     /**
+     * Oversized selection metadata; no upload descriptor or file body is sent.
+     */
+    public static final Event<JsonObject> UPLOAD_REJECTED = new Event<JsonObject>() {
+        @Override
+        public String getName() {
+            return "upload rejected";
+        }
+
+        @Override
+        public JsonObject parseData(final JsonObject object) {
+            return object;
+        }
+
+        @Override
+        public void updateWidget(final Widget<?> widget, final JsonObject data) {
+            if (widget instanceof FileLoader loader) {
+                loader.handleOversizedSelection(
+                    data.get("fileId").intValue(), data.get("size").longValue());
+            }
+        }
+    };
+
+    /**
      * Managed upload cancellation, removal and retry requests.
      */
     public static final Event<UploadCommand> UPLOAD_COMMAND = new Event<UploadCommand>() {
@@ -658,6 +681,7 @@ public abstract class Event<T> {
                 POINTER_DOWN,
                 POINTER_UP,
                 UPLOAD,
+                UPLOAD_REJECTED,
                 UPLOAD_COMMAND
             ).collect(Collectors.toMap(Event::getName, e -> e))
         );

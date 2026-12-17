@@ -81,3 +81,15 @@ WIDGETS_CAPTURE_UPLOADS=1 npm run test:e2e -- upload-manager.spec.js --project=c
 
 Результаты: `target/upload-gallery/chromium`. PNG — настоящие полные снимки AllWidgets;
 JSON рядом хранит viewport, scroll и прямоугольник карточки для последующей вырезки.
+
+## Отказ FileLoader по размеру
+
+Обычный `FileLoader` отклоняет файл больше значения
+`Options.Builder.setMaxFileSize` до передачи байтов. В уведомлении виден точный
+лимит; русский и английский тексты выбираются по языку страницы. Обработчик
+`loader.onRejected(rejection -> ...)` позволяет сбросить предыдущий выбор при
+`rejection.reason() == UploadRejection.Reason.FILE_TOO_LARGE`.
+`rejection.limitBytes()` возвращает настройку сервера в байтах. Событие не
+подтверждает наличие файла и не заменяет серверную проверку размера.
+Допустимый повторный выбор обрабатывается прежним способом, через `onSelect`
+и `onLoad`.
