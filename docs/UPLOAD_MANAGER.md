@@ -24,3 +24,14 @@ manager's internal admission callback. Existing FileLoader usage remains compati
 AllWidgets accepts .txt/.bin files, up to 10 files of 2 MiB each. A name starting with `retry`
 fails once to demonstrate recovery. Desktop/mobile gallery capture and Java/JS/browser tests
 are described in the linked document.
+
+## FileLoader size rejection
+
+A normal `FileLoader` selection above `Options.Builder.setMaxFileSize` is refused
+before binary transfer. The browser notice includes the configured byte limit and
+uses the document language (English or Russian). Register
+`loader.onRejected(rejection -> ...)` to clear any previously prepared selection
+when `rejection.reason() == UploadRejection.Reason.FILE_TOO_LARGE`.
+`rejection.limitBytes()` is the server-configured limit. The notification is a UI
+event, not proof of uploaded data; the server's own upload limit still applies.
+A valid repeat selection still invokes the existing `onSelect`/`onLoad` flow.

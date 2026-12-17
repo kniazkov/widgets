@@ -36,7 +36,8 @@ function createHarness() {
             return true;
         }
         function sendSynchronizeRequest(callback) {
-            callback(true);
+            window.__synchronizations = (window.__synchronizations || 0) + 1;
+            callback?.(true);
         }
         function recordRequestFailure() {
             window.__requestFailures = (window.__requestFailures || 0) + 1;
@@ -155,13 +156,29 @@ it("reports size errors without sending a file and clears feedback on the next s
     dom.window.loadFiles(harness.widget, [{ name: "large.bin", size: 128 * 1024 * 1024 + 1 }]);
     expect(notice().getAttribute("role")).toBe("status");
     expect(notice().dataset.uploadError).toBe("fileTooLarge");
+    expect(notice().textContent).toBe("File is too large. Maximum file size: 134217728 bytes.");
+    expect(harness.events.map(event => event.type)).toEqual(["upload rejected"]);
+    expect(harness.events[0].data).toEqual({ fileId: 1, size: 134217729 });
+    expect(dom.window.__synchronizations).toBe(1);
     expect(harness.requests).toHaveLength(0);
     dom.window.loadFiles(harness.widget, [file("x".repeat(256), 1)]);
     expect(notice().dataset.uploadError).toBe("invalidFileName");
-    expect(harness.events).toHaveLength(0);
+    expect(harness.events).toHaveLength(1);
     dom.window.loadFiles(harness.widget, [file("small.bin", 1)]);
+    expect(harness.events.map(event => event.type)).toEqual(["upload rejected", "upload"]);
+    expect(harness.events[1].data.fileId).toBe(2);
     expect(notice()).toBeNull();
     expect(harness.requests).toHaveLength(1);
+});
+
+it("uses the document's Russian language and the configured maximum", () => {
+    const harness = createHarness();
+    dom.window.document.documentElement.lang = "ru-RU";
+    dom.window.loadFiles(harness.widget, [{ name: "large.bin", size: 128 * 1024 * 1024 + 1 }]);
+    expect(dom.window.document.querySelector(".widgets-upload-error").textContent).toBe(
+        "Файл слишком большой. Максимальный размер файла: 134217728 байт."
+    );
+    expect(harness.requests).toHaveLength(0);
 });
 
 it("distinguishes a permanent chunk-size rejection from the next valid upload", () => {

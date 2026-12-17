@@ -111,7 +111,7 @@ final class EventValidation {
         if (event == Event.REORDER) {
             return widget instanceof SortableSection;
         }
-        if (event == Event.UPLOAD) {
+        if (event == Event.UPLOAD || event == Event.UPLOAD_REJECTED) {
             return widget instanceof FileLoader;
         }
         if (event == Event.DISMISS) {
@@ -202,6 +202,13 @@ final class EventValidation {
         }
         if (event == Event.UPLOAD) {
             return upload(widget, data);
+        }
+        if (event == Event.UPLOAD_REJECTED) {
+            return fields(data, "fileId", "size")
+                && integer(data.get("fileId"), 1, Integer.MAX_VALUE)
+                && widget.getRootWidget().map(root -> integer(data.get("size"),
+                    (long) root.getOptions().getMaxFileSize() + 1, 9_007_199_254_740_991L))
+                    .orElse(false);
         }
         if (pointer(event)) {
             return pointerData(data);
@@ -299,9 +306,9 @@ final class EventValidation {
     }
 
     /**
-     * Checks integral values before calling intValue, which otherwise truncates fractions.
+     * Checks integral values before extracting them, which otherwise truncates fractions.
      */
-    private static boolean integer(final JsonElement value, final int min, final int max) {
+    private static boolean integer(final JsonElement value, final long min, final long max) {
         if (!number(value, min, max)) {
             return false;
         }

@@ -6,6 +6,8 @@ package com.kniazkov.widgets.view;
 import com.kniazkov.json.JsonObject;
 import com.kniazkov.widgets.controller.Controller;
 import com.kniazkov.widgets.controller.UploadEvent;
+import com.kniazkov.widgets.controller.UploadRejection;
+import java.util.Objects;
 import com.kniazkov.widgets.common.UploadProtocol;
 import com.kniazkov.widgets.model.Model;
 
@@ -25,6 +27,11 @@ public class FileLoader extends Button implements HasMultipleInput {
      * Controller to notify when a new file upload starts.
      */
     private Controller<UploadingFile> onSelectCtrl = Controller.stub();
+
+    /**
+     * Observer for a selection rejected before upload.
+     */
+    private Controller<UploadRejection> onRejectedCtrl = Controller.stub();
 
     /**
      * Constructs a new FileLoader with default text.
@@ -93,6 +100,40 @@ public class FileLoader extends Button implements HasMultipleInput {
                 throw error;
             }
         }
+    }
+
+    /**
+     * Reports locally rejected size metadata without allocating an upload descriptor.
+     *
+     * @param fileId ordered browser selection identifier
+     * @param size bytes reported by the browser
+     */
+    public void handleOversizedSelection(final int fileId, final long size) {
+        final RootWidget root = this.getRootWidget().orElse(null);
+        if (root == null || root.areUploadsClosed() || fileId <= this.lastUploadId) {
+            return;
+        }
+        final int limit = root.getOptions().getMaxFileSize();
+        if (size <= limit) {
+            return;
+        }
+        /*
+         * Regular and rejected selections share the same ordering and retry handling.
+         */
+        this.lastUploadId = fileId;
+        this.onRejectedCtrl.handleEvent(
+            new UploadRejection(UploadRejection.Reason.FILE_TOO_LARGE, limit));
+    }
+
+    /**
+     * Sets an optional observer for a file rejected locally before upload.
+     * The browser reports the choice in the regular event stream before later form actions.
+     * Treat it as a UI notification, not proof of any uploaded content.
+     *
+     * @param ctrl rejection observer
+     */
+    public void onRejected(final Controller<UploadRejection> ctrl) {
+        this.onRejectedCtrl = Objects.requireNonNull(ctrl, "rejection controller");
     }
 
     /**
