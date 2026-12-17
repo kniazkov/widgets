@@ -4,6 +4,17 @@ Versions follow the policy in [RELEASING.ru.md](docs/maintainers/RELEASING.ru.md
 A heading describes a release candidate; publication is confirmed only by its immutable tag
 and published artifacts. Entries never imply an artifact is already on Maven Central.
 
+## [0.2.5]
+
+- Localize the notice for a FileLoader selection above the configured upload limit
+  in English and Russian. Optional `onRejected` callbacks receive the reason and
+  configured byte limit before later form actions; applications can clear stale selections.
+- Existing FileLoader handlers, server limits and upload transport are unchanged.
+  Consumers that want to react to rejected selections can opt in to
+  [the new callback](docs/UPLOAD_MANAGER.md#fileloader-size-rejection).
+- Use a matched Java package and browser bundle on all nodes. Roll back both together;
+  consumers using the new callback must keep 0.2.5 or remove the callback before rollback.
+
 ## [0.2.4]
 
 - Observe transaction-level snapshots of live database queries and bind an ordered
