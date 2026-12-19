@@ -29,6 +29,7 @@ class ReleaseLocalTest(unittest.TestCase):
         self.remote = {"refs/heads/master": SHA}
         self.local = ""
         self.dirty = ""
+        self.maven_banner = "\x1b[1mApache Maven 3.9.9\x1b[m\nJava version: 21.0.5, vendor: Eclipse"
         self.commands = []
         self.call_data = []
         self.marker = self.gitdir / "widgets-central-1.2.3.attempt"
@@ -51,6 +52,8 @@ class ReleaseLocalTest(unittest.TestCase):
                 return SHA
             if args[:3] == ("git", "tag", "--list"):
                 return self.local
+            if args[0] in {"mvn", "mvn.cmd"} and args[1:] == ("-version",):
+                return self.maven_banner
             if args[:2] == ("gh", "api"):
                 return json.dumps({"workflow_runs": self.call_data.pop(0)})
             raise AssertionError(args)
@@ -88,6 +91,15 @@ class ReleaseLocalTest(unittest.TestCase):
         release.release(check=True)
         self.assertEqual([], self.writes())
         self.assertFalse(self.marker.exists())
+
+    def test_wrong_maven_or_java_stops_before_tag(self):
+        self.maven_banner = "Apache Maven 3.8.8\nJava version: 21.0.5"
+        with self.assertRaisesRegex(release.ReleaseError, "Maven 3.9"):
+            release.release()
+        self.maven_banner = "Apache Maven 3.9.9\nJava version: 17.0.9"
+        with self.assertRaisesRegex(release.ReleaseError, "Java 21"):
+            release.release()
+        self.assertEqual([], self.writes())
 
     def test_git_ci_and_maven_in_order(self):
         self.call_data = [[self.job(tag="master"), self.job(sha=OTHER),

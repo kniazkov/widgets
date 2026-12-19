@@ -52,6 +52,17 @@ def require_clean_head(sha):
         raise ReleaseError("HEAD changed during the release. Nothing was uploaded.")
 
 
+def check_maven_runtime(mvn):
+    # IntelliJ's terminal can select a different Java than the project's SDK.
+    banner = re.sub(r"\x1b\[[0-9;]*m", "", output(mvn, "-version"))
+    version = re.search(r"^Apache Maven (\d+)\.(\d+)(?:\.|\s)", banner, re.MULTILINE)
+    java = re.search(r"^Java version:\s*(\d+)\b", banner, re.MULTILINE)
+    if not version or tuple(map(int, version.groups())) < (3, 9):
+        raise ReleaseError("The release terminal must use Maven 3.9 or newer (mvn -version).")
+    if not java or java.group(1) != "21":
+        raise ReleaseError("Maven must run on Java 21. Check JAVA_HOME and mvn -version in this terminal.")
+
+
 def version_and_policy():
     version = ET.parse("pom.xml").findtext("m:version", namespaces=NS)
     if not version or not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version):
@@ -135,6 +146,7 @@ def release(check=False, retry_upload=False):
     mvn = shutil.which("mvn.cmd" if sys.platform == "win32" else "mvn")
     if not mvn or not shutil.which("gpg"):
         raise ReleaseError("Maven and GnuPG must be installed and available on PATH.")
+    check_maven_runtime(mvn)
     tag = "v" + version
     tag_state(tag, sha)
     check_unpublished(version)
