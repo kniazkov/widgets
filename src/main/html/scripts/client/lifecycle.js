@@ -14,6 +14,47 @@ function clientBuildIdentity() {
 const pageContext = typeof page === "undefined" ? null : page;
 let pendingPageScroll = null;
 let pageScrollHighlight = null;
+const pageLinks = new Map();
+
+function setPageLink(update) {
+    if (
+        !validUpdateWidgetId(update.widget) ||
+        typeof update.highlight !== "boolean" ||
+        typeof update.remove !== "boolean" ||
+        typeof update.href !== "string" ||
+        update.href.length > 4096 ||
+        !update.href.startsWith("/") ||
+        update.href.startsWith("//")
+    )
+        return false;
+    const url = new URL(update.href, window.location.origin);
+    if (
+        url.origin !== window.location.origin ||
+        !url.search ||
+        url.hash ||
+        update.href !== url.pathname + url.search
+    )
+        return false;
+    if (update.remove) pageLinks.delete(update.href);
+    else pageLinks.set(update.href, { widget: update.widget, highlight: update.highlight });
+    return true;
+}
+
+function removeWidgetPageLinks(ids) {
+    for (const [href, link] of pageLinks) {
+        if (ids.has(link.widget)) pageLinks.delete(href);
+    }
+}
+
+function followPageLink(href, beforeReveal) {
+    if (!pageContext?.isActive()) return false;
+    const request = pageLinks.get(href);
+    if (!request || !mountedPageScrollTarget(request)) return false;
+    beforeReveal();
+    pendingPageScroll = request;
+    flushPageScroll(true);
+    return true;
+}
 
 function queuePageScroll(update) {
     if (!validUpdateWidgetId(update.widget) || typeof update.highlight !== "boolean") return false;
@@ -27,14 +68,8 @@ function flushPageScroll(allowed) {
     const request = pendingPageScroll;
     pendingPageScroll = null;
     if (!request || !allowed || !pageContext.isActive()) return;
-    const target = widgets[request.widget];
-    if (
-        !target?.isConnected ||
-        !pageContext.root.contains(target) ||
-        target.closest("[hidden], [inert]") ||
-        !target.getClientRects().length
-    )
-        return;
+    const target = mountedPageScrollTarget(request);
+    if (!target) return;
     cancelPageTail();
     pageContext.beforeScroll();
     target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
@@ -50,6 +85,18 @@ function flushPageScroll(allowed) {
     animation.onfinish = () => {
         if (pageScrollHighlight === animation) pageScrollHighlight = null;
     };
+}
+
+function mountedPageScrollTarget(request) {
+    const target = widgets[request.widget];
+    if (
+        !target?.isConnected ||
+        !pageContext.root.contains(target) ||
+        target.closest("[hidden], [inert]") ||
+        !target.getClientRects().length
+    )
+        return null;
+    return target;
 }
 
 function cancelPageScroll() {

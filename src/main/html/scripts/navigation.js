@@ -14,6 +14,14 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
     const stateKey = "widgetsPage";
     const invalidationKey = "widgetsPageCacheInvalidation";
     let active = null;
+    // A local link adds a history visit, not another page runtime.
+    const visitScroll = new Map();
+    const pageId = state => state.pageId || state.id;
+    function rememberVisit(state) {
+        visitScroll.delete(state.id);
+        visitScroll.set(state.id, { x: state.x, y: state.y });
+        if (visitScroll.size > 256) visitScroll.delete(visitScroll.keys().next().value);
+    }
     let serial = 0;
     let accessOrder = 0;
     let scrollPersistenceWarning = false;
@@ -30,6 +38,7 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
         }
         active.state.x = window.scrollX;
         active.state.y = window.scrollY;
+        rememberVisit(active.state);
     }
 
     // Scrolling only updates memory: frequent History API writes can be rejected by Safari.
@@ -56,7 +65,7 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
     }
 
     function dispose(entry) {
-        pages.delete(entry.state.id);
+        pages.delete(pageId(entry.state));
         entry.runtime.disposeClient();
         entry.root.remove();
         entry.error?.remove();
@@ -159,6 +168,7 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
 
     function activate(state, url, initialData, restoringHistory = false) {
         saveScroll();
+        if (restoringHistory) state = { ...state, ...visitScroll.get(state.id) };
         if (initial && url !== initialUrl) {
             initial.remove();
             initial = null;
@@ -176,7 +186,7 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
             active.error?.remove();
         }
         prune();
-        let entry = pages.get(state.id);
+        let entry = pages.get(pageId(state));
         if (!entry) {
             entry = {
                 state,
@@ -249,12 +259,14 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
                     }
                 }
             });
-            pages.set(state.id, entry);
+            pages.set(pageId(state), entry);
             active = entry;
             const parameters = initialData || Object.fromEntries(new URL(url).searchParams);
             entry.runtime.initClient(sessionId, new URL(url).pathname, parameters);
         } else {
             active = entry;
+            entry.state = state;
+            entry.url = url;
             entry.waiting = true;
             entry.restoring = true;
             entry.restoringHistory = true;
@@ -289,6 +301,16 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
             window.location.reload();
             return;
         }
+        if (active?.shown && !active.waiting && pageId(active.state) === pageId(state)) {
+            saveScroll();
+            active.runtime.cancelPageScroll();
+            active.state = { ...state, ...visitScroll.get(state.id) };
+            active.url = window.location.href;
+            active.restoring = true;
+            active.scrollDeadline = Date.now() + 2000;
+            restoreScroll(active);
+            return;
+        }
         activate(state, window.location.href, undefined, true);
     });
     window.addEventListener("scroll", saveScroll, { passive: true });
@@ -321,6 +343,19 @@ function initNavigation(sessionId, address, data, addresses = [address], siteMet
         const url = new URL(link.href);
         if (url.origin === window.location.origin && routes.has(url.pathname) && !url.hash) {
             event.preventDefault();
+            if (
+                active?.shown &&
+                !active.waiting &&
+                url.pathname === new URL(active.url).pathname &&
+                active.runtime.followPageLink?.(url.pathname + url.search, () => {
+                    persistScroll();
+                    const state = { ...newState(), pageId: pageId(active.state) };
+                    window.history.pushState({ [stateKey]: { ...state } }, "", url.href);
+                    active.state = state;
+                    active.url = url.href;
+                })
+            )
+                return;
             navigate(url.href);
         }
     });

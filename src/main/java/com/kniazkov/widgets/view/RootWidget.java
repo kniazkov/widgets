@@ -12,6 +12,8 @@ import com.kniazkov.widgets.protocol.AppendChild;
 import com.kniazkov.widgets.protocol.RemoveChild;
 import com.kniazkov.widgets.protocol.ResetClient;
 import com.kniazkov.widgets.protocol.ScrollPageToWidget;
+import com.kniazkov.widgets.protocol.SetPageLink;
+import java.net.URI;
 import com.kniazkov.widgets.protocol.ClearPageCache;
 import com.kniazkov.widgets.protocol.Update;
 import java.util.ArrayList;
@@ -553,6 +555,51 @@ public final class RootWidget extends Widget<RootWidgetStyle>
      */
     public void openPageInNewTab(final String href) {
         this.pushUpdate(new OpenPageInNewTab(href));
+    }
+
+    /**
+     * Declares a query address whose ordinary links can reveal an attached target on this page.
+     * The browser handles it locally only on the same route and while that target is mounted.
+     * A real link still points at the same address for a new tab or a direct request.
+     *
+     * @param href canonical root-relative address on the current route, with query and no fragment
+     * @param target attached target from this page
+     * @param highlight whether to outline the target briefly
+     */
+    public void registerPageLink(final String href, final Widget<?> target,
+            final boolean highlight) {
+        final String address = pageLinkAddress(href);
+        if (Objects.requireNonNull(target).getRootWidget().orElse(null) != this
+                || target.isRetired()) {
+            throw new IllegalArgumentException("Page-link target must be attached to this page");
+        }
+        this.pushUpdate(new SetPageLink(target.getId(), address, highlight, false));
+    }
+
+    /**
+     * Removes an address alias for subsequent clicks. The original link still navigates normally.
+     * @param href address used for registration
+     */
+    public void unregisterPageLink(final String href) {
+        this.pushUpdate(new SetPageLink(this.getId(), pageLinkAddress(href), false, true));
+    }
+
+    /**
+     * Checks that the address can be compared without redirecting or guessing its normalization.
+     *
+     * @param href address proposed by the application
+     * @return validated address
+     */
+    private static String pageLinkAddress(final String href) {
+        final URI uri = URI.create(Objects.requireNonNull(href));
+        if (href.length() > 4096 || !href.startsWith("/") || href.startsWith("//")
+                || uri.getRawAuthority() != null || uri.getRawFragment() != null
+                || uri.getRawQuery() == null
+                || uri.getRawQuery().isEmpty() || uri.getRawPath().contains("%")
+                || href.indexOf('\'') >= 0 || !href.equals(uri.normalize().toASCIIString())) {
+            throw new IllegalArgumentException("Expected a canonical root-relative query address");
+        }
+        return href;
     }
 
     /**

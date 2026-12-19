@@ -136,6 +136,48 @@ function harness(head = "", push = false, initial = "") {
 }
 
 describe("page history cache", () => {
+    it("uses separate history visits on mounted local links without rebuilding or replaying the page", async () => {
+        const h = harness();
+        const href = "/catalog?item=7";
+        h.created("catalog", "target", undefined, undefined, [
+            {
+                id: "#5",
+                action: "set page link",
+                widget: "#2",
+                href,
+                highlight: true,
+                remove: false
+            }
+        ]);
+        const root = h.win.document.querySelector(".widgets-page");
+        const target = root.firstElementChild;
+        const animate = vi.fn(() => ({ cancel() {} }));
+        target.animate = animate;
+        target.getClientRects = () => [{}];
+        target.scrollIntoView = () => h.win.scrollTo(0, 700);
+        h.win.scrollTo(0, 32);
+        h.navigate(href);
+        expect(h.win.location.search).toBe("?item=7");
+        expect(h.win.document.querySelector(".widgets-page")).toBe(root);
+        expect(h.win.scrollY).toBe(700);
+        expect(animate).toHaveBeenCalledTimes(1);
+        await h.back();
+        expect(h.win.location.search).toBe("?filter=blue");
+        expect(h.win.scrollY).toBe(32);
+        await new Promise(resolve => {
+            h.win.addEventListener("popstate", resolve, { once: true });
+            h.win.history.forward();
+        });
+        expect(h.win.scrollY).toBe(700);
+        expect(h.win.document.querySelector(".widgets-page")).toBe(root);
+        expect(animate).toHaveBeenCalledTimes(1);
+        expect(h.requests.filter(item => item.request.action === "new instance")).toHaveLength(1);
+        // A hidden target uses the real link and the ordinary page flow.
+        target.hidden = true;
+        h.navigate(href);
+        expect(h.requests.filter(item => item.request.action === "new instance")).toHaveLength(2);
+    });
+
     it("revalidates retained push pages on Back while suppressing idle polling", async () => {
         const h = harness("", true);
         h.created("catalog");

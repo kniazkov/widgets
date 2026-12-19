@@ -94,3 +94,23 @@ protect sensitive information from the browser or its developer tools.
 Open `http://localhost:8000`. The example shows both modes with live source
 editors and lets you replace the short-message model. The sample policy is
 demonstration content, not a legal document.
+
+### Same-page targets for real links
+
+Use `root.registerPageLink("/discussion?message=42", target, true)` with an
+attached widget on the current page. Keep the same address in Markdown's normal
+link, or in a `Link` widget. The browser follows an ordinary click on a matching
+address without replacing the page, creates a history visit, and reveals the
+target with an optional temporary outline. The address is a canonical,
+root-relative route with a query and no fragment. Call `unregisterPageLink` when
+the alias should no longer apply; detached, hidden, or disposed targets do not
+intercept a link. These declarations affect navigation only, not authorization.
+The server must still handle direct requests and new tabs at that address.
+Back/Forward restores saved positions and does not replay the outline.
+
+**На русском.** `registerPageLink("/discussion?message=42", target, true)`
+связывает каноническую ссылку с виджетом, уже присоединённым к текущей странице.
+Обычный щелчок сохраняет страницу и черновики, обновляет адрес и добавляет запись
+в историю. Назад/Вперёд восстанавливают прокрутку без повторной подсветки.
+Для ссылки с модификатором, новой вкладки или перезагрузки действует обычная
+навигация; сервер проверяет доступ и обрабатывает прямой адрес самостоятельно.
