@@ -10,3 +10,17 @@
 | Review transport architecture / Разобраться в архитектуре транспорта | [Transport decision](adr/0034-transport.ru.md) |
 | Exercise the gallery in a browser / Проверить галерею в браузере | [Browser verification](CLOUD_VERIFICATION.ru.md) |
 | Measure load / Измерить нагрузку | [Load testing](LOAD_TESTING.ru.md) |
+
+## Release from IntelliJ IDEA
+
+Run the shared **Release Widgets** configuration from a clean checkout of
+`origin/master`. It reads the root POM version, creates and pushes an annotated
+release tag without force, waits for that exact tag's green **Release candidate**
+workflow, and signs and uploads using the maintainer's local Maven and GPG credentials.
+Finish the validated deployment with **Publish** in Central Portal.
+
+Requirements: Bash (Git Bash on Windows), Git, authenticated GitHub CLI, Python 3.9+,
+JDK 21, Maven 3.9+, and GnuPG. If IntelliJ cannot find Bash, set its interpreter path
+in the configuration. Use `bash scripts/release-local.sh --check` for a non-mutating
+preflight. If a previous upload may have reached Central, inspect Central Portal
+before attempting another upload. See [release and recovery steps](RELEASING.ru.md).

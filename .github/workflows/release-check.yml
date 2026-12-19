@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+      - name: Test local release launcher without credentials
+        run: python3 scripts/test-release-local.py
       - name: Build and verify a signed Central bundle locally
         shell: bash
         run: |
