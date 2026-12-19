@@ -4,6 +4,14 @@ Versions follow the policy in [RELEASING.ru.md](docs/maintainers/RELEASING.ru.md
 A heading describes a release candidate; publication is confirmed only by its immutable tag
 and published artifacts. Entries never imply an artifact is already on Maven Central.
 
+## [0.2.6]
+
+- Add opt-in [same-page links](docs/MARKDOWN.md#same-page-targets-for-real-links)
+  that retain the active draft and select a mounted target without rebuilding the page.
+- HTTP and ordered-update protocol versions are unchanged. The new declaration is
+  supported by the matching browser bundle; upgrade Java and browser resources together.
+  Consumers using the new API must remove that call before rolling back to 0.2.5.
+
 ## [0.2.5]
 
 - Localize the notice for a FileLoader selection above the configured upload limit

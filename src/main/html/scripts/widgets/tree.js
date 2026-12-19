@@ -41,6 +41,8 @@ function retainDetachedWidget(widget) {
 
 function disposeWidgetSubtree(widget, preserveElement = false) {
     const nodes = registeredSubtree(widget).reverse();
+    if (typeof removeWidgetPageLinks === "function")
+        removeWidgetPageLinks(new Set(nodes.map(node => node._id)));
     for (const node of nodes) {
         if (!node._treePaused) node._onDetached?.();
         node._onDisposed?.();

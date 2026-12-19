@@ -122,7 +122,7 @@ public class StaticSourcesHttpTest {
         assertTrue(runtime.contains(
             "return { initClient, mainCycle, disposeClient, showClientError, "
                 + "resetInteractionState, refreshCountdowns, refreshModalStack, "
-                + "cancelPageScroll }"));
+                + "cancelPageScroll, followPageLink }"));
     }
 
     /**

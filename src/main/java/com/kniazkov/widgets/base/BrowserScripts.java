@@ -102,7 +102,7 @@ final class BrowserScripts {
         }
         source.append("return { initClient, mainCycle, disposeClient, showClientError, ")
             .append("resetInteractionState, refreshCountdowns, refreshModalStack, ")
-            .append("cancelPageScroll };\n}\n");
+            .append("cancelPageScroll, followPageLink };\n}\n");
         return source.toString();
     }
 }
