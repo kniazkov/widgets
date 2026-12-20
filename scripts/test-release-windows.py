@@ -29,7 +29,7 @@ def main():
         worker = scripts / "release-local.py"
         worker.write_text(
             "import sys\nfrom pathlib import Path\n"
-            "assert Path.cwd() == Path(__file__).resolve().parents[1]\n"
+            "assert Path.cwd().samefile(Path(__file__).parents[1])\n"
             'assert sys.argv[1:] == ["--check"]\n'
             "print('Windows launcher forwarded --check')\n"
             "sys.exit(7)\n",
