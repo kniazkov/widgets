@@ -30,6 +30,14 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Set up Python for Windows release launcher smoke test
+        if: runner.os == 'Windows'
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.9"
+      - name: Check Windows release launcher without publishing
+        if: runner.os == 'Windows'
+        run: python scripts/test-release-windows.py
       - name: Verify Java build and code style
         run: >-
           mvn --batch-mode --no-transfer-progress
