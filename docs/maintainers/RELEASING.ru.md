@@ -137,10 +137,11 @@ git push origin v0.2.6
 ## Выпуск из IntelliJ IDEA
 
 В чистом checkout актуального `origin/master` выбери общую конфигурацию
-**Release Widgets** и нажми Run. Нужны Git, [GitHub CLI](https://cli.github.com/)
-(`gh auth login` для github.com), Python 3.9+, Bash, JDK 21, Maven 3.9+ и GnuPG.
-На Windows укажи `bash.exe` из Git for Windows в поле **Interpreter path**, если IDE
-не находит заданный по умолчанию `/bin/bash`, и проверь, что Python, Maven и GPG доступны из Git Bash.
+**Release Widgets** на Linux или **Release Widgets (Windows)** на Windows и нажми Run. Нужны Git, [GitHub CLI](https://cli.github.com/)
+(`gh auth login` для github.com), Python 3.9+, JDK 21, Maven 3.9+ и GnuPG.
+На Windows используется обычный `cmd.exe`, Git Bash не нужен. Если Windows
+установлена не в `C:\Windows`, подставь в **Interpreter path** путь из `%ComSpec%`.
+Убедись, что инструменты доступны через PATH из терминала IDEA.
 Конфигурация выполняется в терминале, чтобы локальный GPG мог запросить пароль.
 Ключ и токен остаются на твоём компьютере.
 
@@ -149,7 +150,9 @@ git push origin v0.2.6
 ставит и отправляет аннотированный тег без force, дожидается успешного
 `Release candidate` именно для этого тега и commit, затем запускает `mvn clean deploy`.
 После **Validated** нажми **Publish** в [Central Portal](https://central.sonatype.com/publishing/deployments).
-Проверка без изменения тегов или загрузки: `bash scripts/release-local.sh --check`.
+Проверка без изменения тегов или загрузки: добавь `--check` в **Script options**
+в IDEA либо запусти `scripts\release-local.cmd --check` в cmd.exe на Windows
+или `bash scripts/release-local.sh --check` на Linux.
 
 Если запуск прервался до загрузки, повтори конфигурацию: она продолжит с существующего
 тега того же коммита. Если Maven уже начал загрузку, сначала проверь Central Portal и

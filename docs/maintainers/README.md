@@ -13,14 +13,17 @@
 
 ## Release from IntelliJ IDEA
 
-Run the shared **Release Widgets** configuration from a clean checkout of
+Run the shared **Release Widgets** configuration on Linux or
+**Release Widgets (Windows)** on Windows from a clean checkout of
 `origin/master`. It reads the root POM version, creates and pushes an annotated
 release tag without force, waits for that exact tag's green **Release candidate**
 workflow, and signs and uploads using the maintainer's local Maven and GPG credentials.
 Finish the validated deployment with **Publish** in Central Portal.
 
-Requirements: Bash (Git Bash on Windows), Git, authenticated GitHub CLI, Python 3.9+,
-JDK 21, Maven 3.9+, and GnuPG. If IntelliJ cannot find Bash, set its interpreter path
-in the configuration. Use `bash scripts/release-local.sh --check` for a non-mutating
-preflight. If a previous upload may have reached Central, inspect Central Portal
+Requirements: Git, authenticated GitHub CLI, Python 3.9+, JDK 21, Maven 3.9+,
+and GnuPG. The Windows configuration uses Windows Command Prompt, not Git Bash.
+If Windows is installed elsewhere, set the interpreter to your `%ComSpec%` path.
+A non-mutating preflight is `scripts\release-local.cmd --check` in Command Prompt
+or `bash scripts/release-local.sh --check` on Linux. In IDEA, add `--check` to
+**Script options** to run only preflight. If a previous upload may have reached Central, inspect Central Portal
 before attempting another upload. See [release and recovery steps](RELEASING.ru.md).
